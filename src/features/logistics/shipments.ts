@@ -45,7 +45,19 @@ export async function createShipmentForOrder(tx: Tx, input: { orderId: string; c
 // La venta quedó confirmada (MP acreditado, comprobante aprobado o pedido mayorista aprobado): se calcula la
 // fecha de despacho y se genera la etiqueta. Idempotente: si ya se liberó, no hace nada.
 export async function releaseShipment(orderId: string, actor: string, options: { processNow?: boolean } = {}) {
-  const shipment = await prisma.shipment.findUnique({ where: { orderId } });
+  let shipment = await prisma.shipment.findUnique({ where: { orderId } });
+  // Un pago rechazado cancela el envío; si después el cliente paga con otro intento, el envío se reabre
+  // (solo si nunca llegó a crearse en el transportista).
+  if (shipment && shipment.status === "CANCELLED" && !shipment.carrierShipmentId) {
+    const reopened = await prisma.shipment.updateMany({
+      where: { id: shipment.id, status: "CANCELLED", carrierShipmentId: null },
+      data: { status: "WAITING_PAYMENT", cancelledAt: null },
+    });
+    if (reopened.count === 1) {
+      await logEvent(prisma, shipment.id, "reopened", "Se reabrió el envío: el pedido se pagó después de un pago rechazado.", actor);
+      shipment = await prisma.shipment.findUnique({ where: { orderId } });
+    }
+  }
   if (!shipment || shipment.status !== "WAITING_PAYMENT") return shipment;
 
   const [settings, calendar] = await Promise.all([getShippingSettings(), getHolidayCalendar()]);
