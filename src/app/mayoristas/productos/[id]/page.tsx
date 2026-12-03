@@ -13,6 +13,7 @@ import { WholesaleBoxBuilder } from "@/features/wholesale/components/wholesale-b
 import { getPublicWholesaleProducts, toWholesaleSaleProduct } from "@/features/wholesale/products";
 import { getWholesaleContent } from "@/features/wholesale/queries";
 import { getWholesaleSettings } from "@/features/wholesale/settings";
+import { applyWholesalePriceList, getViewerMinDisplays, getWholesaleViewer } from "@/features/wholesale/viewer";
 import { WHOLESALE_META_CHANNEL, WHOLESALE_META_EVENTS } from "@/lib/wholesale-meta-events";
 import { formatArs } from "@/lib/utils/currency";
 
@@ -33,8 +34,10 @@ export default async function WholesaleProductPage({ params }: { params: Promise
     redirect("/mayoristas");
   }
 
-  const [wholesaleProducts, settings] = await Promise.all([getPublicWholesaleProducts(), getWholesaleSettings()]);
-  const products = wholesaleProducts.map(toWholesaleSaleProduct);
+  const [wholesaleProducts, settings, viewer] = await Promise.all([getPublicWholesaleProducts(), getWholesaleSettings(), getWholesaleViewer()]);
+  // Cliente identificado en este navegador: sus precios y su mínimo.
+  const products = applyWholesalePriceList(wholesaleProducts.map(toWholesaleSaleProduct), viewer?.priceList);
+  const minDisplays = getViewerMinDisplays(settings.minDisplays, viewer);
   const product = products.find((item) => item.id === id);
 
   if (!product) {
@@ -126,7 +129,7 @@ export default async function WholesaleProductPage({ params }: { params: Promise
           ) : null}
 
           <p className="text-sm font-bold text-brand-ink/60">
-            Pedido mínimo: {settings.minDisplays} display{settings.minDisplays === 1 ? "" : "s"} en total, podés combinar productos.
+            Pedido mínimo: {minDisplays} display{minDisplays === 1 ? "" : "s"} en total, podés combinar productos.
           </p>
 
           {product.soldOut ? (
@@ -148,11 +151,11 @@ export default async function WholesaleProductPage({ params }: { params: Promise
       {others.length > 0 ? (
         <section className="space-y-6">
           <h2 className="font-display text-3xl text-brand-ink md:text-4xl">Otros productos</h2>
-          <WholesaleProductGrid products={others} minDisplays={settings.minDisplays} />
+          <WholesaleProductGrid products={others} minDisplays={minDisplays} />
         </section>
       ) : null}
 
-      <WholesaleOrderBar products={products} minDisplays={settings.minDisplays} />
+      <WholesaleOrderBar products={products} minDisplays={minDisplays} />
     </Container>
   );
 }

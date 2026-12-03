@@ -9,7 +9,8 @@ import { getBranches, getShippingOptions } from "@/features/logistics/options";
 import type { PackageLine } from "@/features/logistics/package";
 import { getStoreSettings } from "@/features/settings/queries";
 import { getTrustedWholesaleCustomerIds } from "@/features/wholesale/device";
-import { buildWholesaleShippingSettings } from "@/features/wholesale/pricing";
+import { WHOLESALE_PRICE_LIST_INCLUDE, toPriceListTerms } from "@/features/wholesale/price-lists";
+import { buildWholesaleShippingSettings, resolveWholesaleUnitPrice, type WholesalePriceListTerms } from "@/features/wholesale/pricing";
 import { getWholesaleSettings, getWholesaleShippingRule } from "@/features/wholesale/settings";
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/errors/app-error";
@@ -65,12 +66,28 @@ async function wholesaleContext(request: ShippingOptionsRequest) {
     where: { id: { in: ids }, active: true },
     include: { components: { include: { product: { select: dims } } } },
   });
+  // La logística fija y la lista de precios del cliente solo se respetan si este navegador ya se identificó con ese cliente.
+  let preferredCarrier = null;
+  let customerShippingPriceArs: number | null = null;
+  let priceList: WholesalePriceListTerms | null = null;
+  if (request.wholesaleCustomerId) {
+    const trusted = await getTrustedWholesaleCustomerIds();
+    if (trusted.includes(request.wholesaleCustomerId)) {
+      const customer = await prisma.wholesaleCustomer.findUnique({
+        where: { id: request.wholesaleCustomerId },
+        select: { preferredCarrier: true, shippingPriceArs: true, priceList: { include: WHOLESALE_PRICE_LIST_INCLUDE } },
+      });
+      preferredCarrier = customer?.preferredCarrier ?? null;
+      customerShippingPriceArs = customer?.shippingPriceArs ?? null;
+      priceList = toPriceListTerms(customer?.priceList);
+    }
+  }
   const lines: PackageLine[] = [];
   let declaredValueArs = 0;
   for (const item of request.items) {
     const product = products.find((entry) => entry.id === item.wholesaleProductId);
     if (!product) continue;
-    declaredValueArs += product.priceArs * item.quantity;
+    declaredValueArs += resolveWholesaleUnitPrice(product, priceList) * item.quantity;
     const chosen = product.kind === "CUSTOM" && item.selection?.length ? item.selection : product.components.filter((c) => c.quantity > 0);
     lines.push({
       quantity: item.quantity,
@@ -85,17 +102,6 @@ async function wholesaleContext(request: ShippingOptionsRequest) {
   const [settings, rule] = await Promise.all([getWholesaleSettings(), getWholesaleShippingRule()]);
   const fallback = calculateShippingQuote(declaredValueArs, request.province, buildWholesaleShippingSettings(rule, settings.freeShippingThresholdArs));
 
-  // La logística fija del cliente solo se respeta si este navegador ya se identificó con ese cliente.
-  let preferredCarrier = null;
-  let customerShippingPriceArs: number | null = null;
-  if (request.wholesaleCustomerId) {
-    const trusted = await getTrustedWholesaleCustomerIds();
-    if (trusted.includes(request.wholesaleCustomerId)) {
-      const customer = await prisma.wholesaleCustomer.findUnique({ where: { id: request.wholesaleCustomerId }, select: { preferredCarrier: true, shippingPriceArs: true } });
-      preferredCarrier = customer?.preferredCarrier ?? null;
-      customerShippingPriceArs = customer?.shippingPriceArs ?? null;
-    }
-  }
   return { lines, declaredValueArs, fallbackPriceArs: fallback.baseShippingArs, preferredCarrier, customerShippingPriceArs };
 }
 

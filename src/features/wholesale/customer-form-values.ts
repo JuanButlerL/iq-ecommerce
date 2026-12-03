@@ -20,6 +20,7 @@ export type WholesaleCustomerFormValues = {
   allowDeferredPayment: boolean;
   preferredCarrier: "" | "OWN" | "ANDREANI" | "CORREO_AR";
   shippingPriceArs: string;
+  priceListId: string;
   extraDiscountPercentage: string;
   active: boolean;
   adminNotes: string;
@@ -43,6 +44,7 @@ export const EMPTY_WHOLESALE_CUSTOMER: WholesaleCustomerFormValues = {
   allowDeferredPayment: false,
   preferredCarrier: "",
   shippingPriceArs: "",
+  priceListId: "",
   extraDiscountPercentage: "0",
   active: true,
   adminNotes: "",

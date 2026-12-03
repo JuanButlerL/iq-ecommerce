@@ -68,3 +68,9 @@ export async function trustWholesaleCustomer(customerId: string, { remember = tr
     ...(remember ? { maxAge: WHOLESALE_DEVICE_MAX_AGE_SECONDS } : {}),
   });
 }
+
+// "No soy yo": este navegador deja de recordar a todos sus clientes mayoristas.
+export async function forgetWholesaleDevice() {
+  const cookieStore = await cookies();
+  cookieStore.delete(WHOLESALE_DEVICE_COOKIE);
+}

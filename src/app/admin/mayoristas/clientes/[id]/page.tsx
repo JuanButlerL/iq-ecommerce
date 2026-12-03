@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { WholesaleCustomerForm } from "@/features/admin/components/wholesale-customer-form";
 import { PAYMENT_METHOD_LABELS } from "@/features/orders/labels";
 import { getWholesaleCustomer, getWholesaleCustomersByEmail } from "@/features/wholesale/customers";
+import { getWholesalePriceListOptions } from "@/features/wholesale/price-lists";
 import { getWholesaleContent } from "@/features/wholesale/queries";
 import { requireAdminSection } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -20,8 +21,9 @@ export default async function AdminWholesaleCustomerPage({ params }: { params: P
     notFound();
   }
 
-  const [content, otherCustomers, orders] = await Promise.all([
+  const [content, priceLists, otherCustomers, orders] = await Promise.all([
     getWholesaleContent(),
+    getWholesalePriceListOptions(),
     getWholesaleCustomersByEmail(customer.email, customer.id),
     prisma.order.findMany({
       where: { wholesaleCustomerId: customer.id },
@@ -46,6 +48,7 @@ export default async function AdminWholesaleCustomerPage({ params }: { params: P
         key={customer.id}
         customerId={customer.id}
         businessTypes={content.contact.businessTypes}
+        priceLists={priceLists}
         otherCuits={otherCustomers.map((other) => ({
           id: other.id,
           cuit: other.cuit,
@@ -69,6 +72,7 @@ export default async function AdminWholesaleCustomerPage({ params }: { params: P
           allowDeferredPayment: customer.allowDeferredPayment,
           preferredCarrier: customer.preferredCarrier ?? "",
           shippingPriceArs: customer.shippingPriceArs === null ? "" : String(customer.shippingPriceArs),
+          priceListId: customer.priceListId ?? "",
           extraDiscountPercentage: String(Number(customer.extraDiscountPercentage)),
           active: customer.active,
           adminNotes: customer.adminNotes ?? "",
