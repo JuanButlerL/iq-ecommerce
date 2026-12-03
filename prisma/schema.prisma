@@ -1616,6 +1616,27 @@ model ShippingBranchCache {
 }
 
 // Un envío por pedido: la etiqueta y su seguimiento. orderId único = nunca dos etiquetas para el mismo pedido.
+// Etiquetas Andreani pedidas desde la app (AppSheet) para pedidos cargados ahí. Una por pedido de la app.
+model AppShipment {
+  id                String    @id @default(uuid()) @db.Uuid
+  movementId        String    @unique @map("movement_id")
+  carrier           String    @default("ANDREANI")
+  // PROCESSING, CREATED, ERROR, NEEDS_REVIEW
+  status            String    @default("PROCESSING")
+  trackingNumber    String?   @map("tracking_number")
+  carrierShipmentId String?   @map("carrier_shipment_id")
+  labelStoragePath  String?   @map("label_storage_path")
+  displays          Int       @default(0)
+  requestPayload    Json?     @map("request_payload")
+  attempts          Int       @default(0)
+  lastError         String?   @map("last_error")
+  lockedUntil       DateTime? @map("locked_until")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  @@map("app_shipments")
+}
+
 model Shipment {
   id                 String               @id @default(uuid()) @db.Uuid
   orderId            String               @unique @map("order_id") @db.Uuid
