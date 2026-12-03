@@ -12,6 +12,8 @@ import { buildWholesalePortadaSlide } from "@/features/wholesale/components/whol
 import { WholesaleOrderBar, WholesaleProductGrid } from "@/features/wholesale/components/wholesale-product-grid";
 import { buildWholesaleProductTheme } from "@/features/wholesale/product-theme";
 import { WholesalePasswordGate } from "@/features/wholesale/components/wholesale-password-gate";
+import { WholesalePriceAccess } from "@/features/wholesale/components/wholesale-price-access";
+import { applyWholesalePriceList, getViewerMinDisplays, getWholesaleViewer } from "@/features/wholesale/viewer";
 import type { WholesaleSectionIntro } from "@/features/wholesale/content";
 import { getPublicWholesaleProducts, toWholesaleSaleProduct } from "@/features/wholesale/products";
 import { getWholesaleContent } from "@/features/wholesale/queries";
@@ -92,6 +94,10 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
     return <WholesalePasswordGate />;
   }
 
+  // Cliente identificado en este navegador: ve los precios de su lista y su mínimo.
+  const viewer = await getWholesaleViewer();
+  const minDisplays = getViewerMinDisplays(wholesaleSettings.minDisplays, viewer);
+
   // Vuelta desde /mayoristas/registro: el navegador ya quedó recordado y puede comprar.
   const justRegistered = (await searchParams).bienvenida === "1";
   const whatsappNumber = content.whatsappNumber || settings?.whatsappNumber || FALLBACK_WHATSAPP;
@@ -130,10 +136,13 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
   }
   const tone = (key: OrderedSection): SectionTone => tones[key] ?? "white";
   // Productos, precios y mínimo salen del admin mayorista (Productos y precios / Condiciones), no del contenido de la página.
-  const products = wholesaleProducts.map((product) => ({
-    ...toWholesaleSaleProduct(product),
-    theme: buildWholesaleProductTheme(product.product),
-  }));
+  const products = applyWholesalePriceList(
+    wholesaleProducts.map((product) => ({
+      ...toWholesaleSaleProduct(product),
+      theme: buildWholesaleProductTheme(product.product),
+    })),
+    viewer?.priceList,
+  );
 
   // La portada de siempre es el primer slide; después van los del carrusel (Mayorista > Carrusel), iguales a los de la home.
   const carouselSlides = homeSlides.map(withHeroImageFraming);
@@ -168,14 +177,22 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
             <div role="status" className="mb-8 rounded-[2rem] bg-brand-mint/40 px-6 py-5 text-brand-ink">
               <p className="text-base font-extrabold">¡Listo, ya estás registrado!</p>
               <p className="mt-1 text-sm leading-6 text-brand-ink/70">
-                Armá tu pedido: el mínimo es de {wholesaleSettings.minDisplays} displays y podés combinar sabores. Tus datos ya quedan cargados en el checkout.
+                Armá tu pedido: el mínimo es de {minDisplays} displays y podés combinar sabores. Tus datos ya quedan cargados en el checkout.
               </p>
             </div>
           ) : null}
           {/* Sin margen propio: la grilla ya trae el mismo espacio que en la home minorista. */}
           <SectionHeading intro={productsIntro} flush />
-          <WholesaleProductGrid products={products} minDisplays={wholesaleSettings.minDisplays} />
-          <WholesaleOrderBar products={products} minDisplays={wholesaleSettings.minDisplays} />
+          <WholesalePriceAccess
+            className="mt-6"
+            viewer={
+              viewer
+                ? { name: viewer.name, priceListName: viewer.priceList?.name ?? null, minDisplays, extraDiscountPercentage: viewer.extraDiscountPercentage }
+                : null
+            }
+          />
+          <WholesaleProductGrid products={products} minDisplays={minDisplays} />
+          <WholesaleOrderBar products={products} minDisplays={minDisplays} />
         </Section>
       ) : null}
 

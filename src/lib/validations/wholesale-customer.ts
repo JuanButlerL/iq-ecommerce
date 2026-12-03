@@ -43,6 +43,8 @@ export const wholesaleCustomerSchema = z.object({
   preferredCarrier: z.enum(["OWN", "ANDREANI", "CORREO_AR"]).nullable().optional(),
   // Precio de envío fijo para este cliente. null = el que calcule la web.
   shippingPriceArs: z.number().int().min(0).max(10_000_000).nullable().optional(),
+  // Lista de precios (ej. Distribuidor). null = precio de cada producto y mínimo de Condiciones.
+  priceListId: z.string().uuid("Elegí una lista de precios válida.").nullable().optional(),
   extraDiscountPercentage: z
     .number({ invalid_type_error: "El descuento debe ser un número." })
     .min(0, "El descuento no puede ser negativo.")

@@ -18,8 +18,12 @@ import {
   buildWholesaleShippingSettings,
   calculateWholesalePricing,
   isSameDeliveryAddress,
+  resolveWholesaleMinDisplays,
+  resolveWholesaleUnitPrice,
   type WholesalePaymentMethod,
+  type WholesalePriceListTerms,
 } from "@/features/wholesale/pricing";
+import { WHOLESALE_PRICE_LIST_INCLUDE, toPriceListTerms } from "@/features/wholesale/price-lists";
 import { getWholesaleSettings, getWholesaleShippingRule, type WholesaleSettingsData } from "@/features/wholesale/settings";
 import { TAX_CONDITION_LABELS, getInvoiceType } from "@/features/wholesale/tax-condition";
 import { prisma } from "@/lib/db/prisma";
@@ -38,9 +42,10 @@ type OrderCustomer = Pick<
   "email" | "cuit" | "legalName" | "businessName" | "taxCondition" | "allowDeferredPayment" | "street" | "floor" | "city" | "province" | "postalCode"
 > & { id: string | null; extraDiscountPercentage: number | Prisma.Decimal };
 
+// priceList: la lista de precios asignada al cliente (null = precio de cada producto y mínimo de Condiciones).
 type ResolvedCustomer =
-  | { isNewCustomer: false; customer: WholesaleCustomer; createData: null }
-  | { isNewCustomer: true; customer: OrderCustomer; createData: Prisma.WholesaleCustomerUncheckedCreateInput };
+  | { isNewCustomer: false; customer: WholesaleCustomer; createData: null; priceList: WholesalePriceListTerms | null }
+  | { isNewCustomer: true; customer: OrderCustomer; createData: Prisma.WholesaleCustomerUncheckedCreateInput; priceList: null };
 
 // Mercado Pago necesita estar habilitado en Condiciones y configurado en el servidor.
 export function isPaymentMethodEnabled(method: WholesalePaymentMethod, settings: Pick<WholesaleSettingsData, "enableMercadoPago" | "enableBankTransfer" | "enableEcheq">) {
@@ -94,6 +99,9 @@ export async function createWholesaleOrder(payload: unknown) {
     throw new AppError("Uno o más productos ya no están disponibles. Revisá tu pedido.", 400, true);
   }
 
+  // El cliente va antes que los precios: su lista define cuánto paga cada producto y el mínimo.
+  const { customer, isNewCustomer, createData, priceList } = await resolveCustomer(input);
+
   const lines = input.items.map((item) => {
     const product = products.find((entry) => entry.id === item.wholesaleProductId)!;
     const options = product.components.map((component) => ({ productId: component.productId, name: component.product.name, quantity: component.quantity }));
@@ -118,18 +126,19 @@ export async function createWholesaleOrder(payload: unknown) {
       product,
       components,
       quantity: item.quantity,
-      priceArs: product.priceArs,
+      priceArs: resolveWholesaleUnitPrice(product, priceList),
       displays: displaysPerUnit * item.quantity,
       name: buildOrderItemName(product, components),
     };
   });
   const displays = lines.reduce((sum, line) => sum + line.displays, 0);
 
-  if (displays < settings.minDisplays) {
-    throw new AppError(`El pedido mínimo es de ${settings.minDisplays} displays (podés combinar productos).`, 400, true);
+  const minDisplays = resolveWholesaleMinDisplays(settings.minDisplays, priceList);
+
+  if (displays < minDisplays) {
+    throw new AppError(`El pedido mínimo es de ${minDisplays} displays (podés combinar productos).`, 400, true);
   }
 
-  const { customer, isNewCustomer, createData } = await resolveCustomer(input);
   const isBranchSelection = input.shipping?.deliveryType === "BRANCH";
   // Retirar en una sucursal no es "otra dirección" del cliente.
   const deliveryAddressChanged = !isNewCustomer && !isBranchSelection && !isSameDeliveryAddress(customer, input.delivery);
@@ -235,6 +244,7 @@ export async function createWholesaleOrder(payload: unknown) {
             addressExtra: orderAddress.addressExtra,
             notes: input.notes,
             extraDiscountPercentage: pricing.extraDiscountArs > 0 ? pricing.extraDiscountPercentage : null,
+            wholesalePriceListName: priceList?.name ?? null,
             extraDiscountArs: pricing.extraDiscountArs,
             paymentMethodDiscountPercentage: pricing.transferDiscountArs > 0 ? pricing.transferDiscountPercentage : null,
             paymentMethodDiscountArs: pricing.transferDiscountArs,
@@ -290,6 +300,7 @@ export async function createWholesaleOrder(payload: unknown) {
             note: [
               `Pedido mayorista (${displays} displays) con ${WHOLESALE_PAYMENT_METHOD_LABELS[input.paymentMethod]}.`,
               isNewCustomer ? "Cliente nuevo." : null,
+              priceList ? `Lista de precios ${priceList.name}.` : null,
               pricing.extraDiscountArs > 0 ? `Descuento especial del CUIT ${pricing.extraDiscountPercentage}%.` : null,
               pricing.transferDiscountArs > 0 ? `Descuento por transferencia ${pricing.transferDiscountPercentage}%.` : null,
               deliveryAddressChanged ? "Dirección de entrega distinta a la del maestro." : null,
@@ -401,7 +412,7 @@ async function resolveCustomer(input: WholesaleOrderInput): Promise<ResolvedCust
   if (input.customer.mode === "existing") {
     const trustedIds = await getTrustedWholesaleCustomerIds();
     const customer = trustedIds.includes(input.customer.customerId)
-      ? await prisma.wholesaleCustomer.findUnique({ where: { id: input.customer.customerId } })
+      ? await prisma.wholesaleCustomer.findUnique({ where: { id: input.customer.customerId }, include: { priceList: { include: WHOLESALE_PRICE_LIST_INCLUDE } } })
       : null;
 
     if (!customer) {
@@ -411,7 +422,8 @@ async function resolveCustomer(input: WholesaleOrderInput): Promise<ResolvedCust
       throw new AppError("Tu cuenta mayorista está pausada. Escribinos por WhatsApp y lo resolvemos.", 403, true);
     }
 
-    return { customer, isNewCustomer: false, createData: null };
+    const { priceList, ...customerData } = customer;
+    return { customer: customerData, isNewCustomer: false, createData: null, priceList: toPriceListTerms(priceList) };
   }
 
   const { email, cuit, legalName, businessName, businessType } = input.customer;
@@ -448,6 +460,7 @@ async function resolveCustomer(input: WholesaleOrderInput): Promise<ResolvedCust
     isNewCustomer: true,
     customer: { ...createData, id: null, allowDeferredPayment: false, extraDiscountPercentage: 0 },
     createData,
+    priceList: null,
   };
 }
 

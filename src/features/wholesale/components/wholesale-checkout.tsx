@@ -24,6 +24,8 @@ import {
   buildWholesaleShippingSettings,
   calculateWholesalePricing,
   isSameDeliveryAddress,
+  resolveWholesaleMinDisplays,
+  resolveWholesaleUnitPrice,
   type WholesalePaymentMethod,
   type WholesaleShippingRule,
 } from "@/features/wholesale/pricing";
@@ -305,13 +307,23 @@ export function WholesaleCheckout({ products, settings, shippingRule, businessTy
 
   const customer = identity.stage === "recognized" ? identity.customers.find((item) => item.id === identity.customerId) ?? null : null;
 
-  const lines = useMemo(() => resolveCartLines(items, products), [items, products]);
+  // Lista de precios del cliente identificado (ej. Distribuidor): cambia precios y mínimo. El servidor cobra lo mismo.
+  const priceList = customer?.priceList ?? null;
+  const pricedProducts = useMemo(
+    () => (priceList ? products.map((product) => ({ ...product, priceArs: resolveWholesaleUnitPrice(product, priceList) })) : products),
+    [products, priceList],
+  );
+  const minDisplays = resolveWholesaleMinDisplays(settings.minDisplays, priceList);
+  // Hasta saber quién compra no se frena por el mínimo: un cliente con mínimo especial tiene que poder identificarse primero.
+  const customerKnown = identity.stage === "recognized" || identity.stage === "new";
+
+  const lines = useMemo(() => resolveCartLines(items, pricedProducts), [items, pricedProducts]);
   // Sin stock o una caja que ya no coincide con lo que se vende: se muestran pero no entran en el pedido.
   const availableLines = lines.filter((line) => !line.problem);
   // Para sumar de un toque solo sirven los de composición fija; la caja a elección se arma en su ficha.
-  const suggestedProducts = products.filter((product) => !product.soldOut && product.kind === "FIXED" && !items.some((item) => item.key === product.id));
+  const suggestedProducts = pricedProducts.filter((product) => !product.soldOut && product.kind === "FIXED" && !items.some((item) => item.key === product.id));
   const displays = availableLines.reduce((sum, line) => sum + line.displays, 0);
-  const missing = Math.max(0, settings.minDisplays - displays);
+  const missing = Math.max(0, minDisplays - displays);
   const subtotalArs = availableLines.reduce((sum, line) => sum + line.lineTotalArs, 0);
 
   const fullStreet = joinStreet(delivery);
@@ -494,8 +506,8 @@ export function WholesaleCheckout({ products, settings, shippingRule, businessTy
   const checkoutErrors: CheckoutErrors = {};
   if (displays === 0) {
     checkoutErrors.products = "Sumá al menos un display al pedido.";
-  } else if (missing > 0) {
-    checkoutErrors.products = `El mínimo es de ${settings.minDisplays} displays: ${missing === 1 ? "te falta 1" : `te faltan ${missing}`}.`;
+  } else if (missing > 0 && customerKnown) {
+    checkoutErrors.products = `El mínimo es de ${minDisplays} displays: ${missing === 1 ? "te falta 1" : `te faltan ${missing}`}.`;
   }
   if (identity.stage === "email") {
     checkoutErrors.email = email.includes("@") ? "Tocá “Continuar” para validar tu email." : "Ingresá tu email.";
@@ -658,7 +670,7 @@ export function WholesaleCheckout({ products, settings, shippingRule, businessTy
       <div className="bg-[#fff6f7] px-4 py-20 text-center">
         <h1 className="font-display text-4xl leading-none text-brand-ink">Tu pedido está vacío</h1>
         <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-brand-ink/65">
-          Elegí bultos o displays en la página mayorista. El mínimo es de {settings.minDisplays} displays en total y podés combinar productos.
+          Elegí bultos o displays en la página mayorista. El mínimo es de {minDisplays} displays en total y podés combinar productos.
         </p>
         <Link href="/mayoristas#productos" className={cn(primaryButton, "mt-6")}>
           Ver productos y precios
@@ -864,9 +876,12 @@ export function WholesaleCheckout({ products, settings, shippingRule, businessTy
             >
               {displays} display{displays === 1 ? "" : "s"} ·{" "}
               {missing > 0
-                ? `El mínimo es de ${settings.minDisplays}: ${missing === 1 ? "te falta 1 display" : `te faltan ${missing} displays`}.`
+                ? `El mínimo es de ${minDisplays}: ${missing === 1 ? "te falta 1 display" : `te faltan ${missing} displays`}.${
+                    customerKnown ? "" : " Si tenés un mínimo especial, seguí: lo validamos con tu email y CUIT."
+                  }`
                 : "Llegaste al pedido mínimo."}
             </p>
+            {priceList ? <p className="mt-1 text-xs font-bold text-emerald-700">Precios de tu lista {priceList.name}.</p> : null}
 
             {suggestedProducts.length > 0 ? (
               <div className="mt-5 rounded-[1.65rem] border border-brand-ink/8 bg-white p-4 shadow-[0_10px_26px_rgba(44,34,65,0.04)]">
@@ -964,6 +979,12 @@ export function WholesaleCheckout({ products, settings, shippingRule, businessTy
                 ) : (
                   <p className="rounded-2xl bg-[#fff6f7] px-4 py-3 text-sm font-bold text-brand-ink">{customerLabel(customer)}</p>
                 )}
+                {priceList ? (
+                  <p className="text-sm font-bold text-brand-ink">
+                    Se aplicaron tus precios {priceList.name}
+                    {priceList.minDisplays ? ` (pedido mínimo ${minDisplays} displays)` : ""}.
+                  </p>
+                ) : null}
                 {customer.extraDiscountPercentage > 0 ? (
                   <p className="text-sm font-bold text-brand-ink">Tenés un descuento especial del {customer.extraDiscountPercentage}% en este pedido.</p>
                 ) : null}
