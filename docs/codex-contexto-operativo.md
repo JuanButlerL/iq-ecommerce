@@ -239,6 +239,12 @@ Si se va a hacer `git pull`:
 
 ## Historial de ajustes relevantes
 
+### 2026-12-10 - Hotfix SEO: canonical en `<head>` y www → dominio sin www (rama `hotfix/seo-canonica-www`, deployada el 2026-12-10, commit `c35ad8d` sobre `80cc479`)
+
+- Aviso de Google Search Console por canonicals: las fichas de producto streameaban la metadata dentro de `<body>` (Next 15) y el sitio respondía igual en `www` y sin `www`.
+- `next.config.ts`: `htmlLimitedBots: /.*/` (metadata siempre en `<head>`) y redirects 308 de `www.iqkids.com.ar` a `https://iqkids.com.ar`, salvo `/api` (el webhook de WhatsApp de Meta está registrado en `www` y no sigue redirecciones).
+- Se armó sobre lo deployado, no sobre `main` (trabajo de mayoristas en revisión). Hay que mergear esta rama a `main` para que el próximo deploy no lo pierda. Sin migraciones.
+
 ### 2026-11-23 - Logística: Andreani, Correo Argentino y reparto propio (rama `feature/logistica-andreani-correo`, sin deployar)
 
 - El checkout (tienda y mayoristas) ofrece reparto propio según la zona del CP, o Andreani / Correo Argentino a domicilio o sucursal con precio de la API (con caché y respaldo). Mayoristas: logística fija desde el maestro de clientes.
