@@ -1,6 +1,5 @@
 import { MarketingEventType, OrderStatus, PaymentMethod, PaymentProvider, Prisma, SyncStatus, type WholesaleCustomer } from "@prisma/client";
 
-import { sendEmail } from "@/features/email/provider";
 import { ensureMarketingSessionSafely, logMarketingEvent } from "@/features/marketing/attribution-service";
 import { calculateShippingQuote } from "@/features/cart/lib/shipping";
 import { dateKeyToDbDate } from "@/features/logistics/business-days";
@@ -10,9 +9,9 @@ import { ensureMercadoPagoPreference } from "@/features/orders/services/mercado-
 import { syncOrder } from "@/features/orders/services/sync-service";
 import { getTrustedWholesaleCustomerIds, trustWholesaleCustomer } from "@/features/wholesale/device";
 import { sendWholesaleMetaPurchase } from "@/features/wholesale/meta-purchase";
-import { sendWholesaleCustomerConfirmation } from "@/features/wholesale/confirmation-email";
+import { sendWholesaleOrderConfirmationEmails } from "@/features/wholesale/confirmation-email";
 import { buildOrderItemName, countComponentDisplays, resolveCustomSelection, type WholesaleComponent } from "@/features/wholesale/bundles";
-import { buildWholesaleOrderAdminEmail, type WholesaleOrderEmailData } from "@/features/wholesale/order-email";
+import { type WholesaleOrderEmailData } from "@/features/wholesale/order-email";
 import {
   WHOLESALE_PAYMENT_METHOD_LABELS,
   buildWholesaleShippingSettings,
@@ -24,7 +23,6 @@ import { getWholesaleSettings, getWholesaleShippingRule, type WholesaleSettingsD
 import { TAX_CONDITION_LABELS, getInvoiceType } from "@/features/wholesale/tax-condition";
 import { prisma } from "@/lib/db/prisma";
 import { canUseMercadoPagoCheckout } from "@/lib/integrations/mercadopago/client";
-import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors/app-error";
 import { formatCuit } from "@/lib/utils/cuit";
 import { buildNextOrderNumber, buildOrderNumberPrefix } from "@/lib/utils/order-number";
@@ -351,10 +349,9 @@ export async function createWholesaleOrder(payload: unknown) {
     });
   });
 
-  await notifyWholesaleOrder({
+  await saveWholesaleOrderEmail({
     orderNumber: created.publicOrderNumber,
     orderId: created.id,
-    settings,
     data: {
       orderNumber: created.publicOrderNumber,
       createdAt: new Date(),
@@ -388,7 +385,7 @@ export async function createWholesaleOrder(payload: unknown) {
 
   // El pago diferido no pasa por comprobante ni por Mercado Pago: la compra queda hecha al crear el pedido.
   if (input.paymentMethod === "DEFERRED") {
-    await sendWholesaleCustomerConfirmation(created.id);
+    await sendWholesaleOrderConfirmationEmails(created.id);
     const order = await prisma.order.findUnique({ where: { id: created.id }, include: { items: true } });
     if (order) await sendWholesaleMetaPurchase(order);
   }
@@ -456,44 +453,10 @@ async function buildResponse(order: CreatedWholesaleOrder) {
   return { orderNumber: order.publicOrderNumber, paymentMethod: order.paymentMethod, mercadoPago };
 }
 
-// Los avisos nunca hacen fallar el pedido: si un email no sale, queda en el log.
-// Al crear el pedido sale el aviso interno. El mail al cliente sale recién con el pago confirmado o el
-// comprobante subido (sendWholesaleCustomerConfirmation); con pago diferido, en el momento.
-async function notifyWholesaleOrder({
-  orderNumber,
-  orderId,
-  settings,
-  data,
-}: {
-  orderNumber: string;
-  orderId: string;
-  settings: WholesaleSettingsData;
-  data: WholesaleOrderEmailData;
-}) {
+// Se guardan los datos del mail. El aviso interno y el mail al cliente salen recién con el pago confirmado o el
+// comprobante subido (sendWholesaleOrderConfirmationEmails); con pago diferido, en el momento.
+async function saveWholesaleOrderEmail({ orderNumber, orderId, data }: { orderNumber: string; orderId: string; data: WholesaleOrderEmailData }) {
   await prisma.order
     .update({ where: { id: orderId }, data: { wholesaleEmailPayload: { ...data, createdAt: data.createdAt.toISOString() } } })
     .catch((error) => console.error("No se pudo guardar el mail mayorista", { orderNumber, error }));
-
-  if (!env.canSendEmail) {
-    return;
-  }
-
-  const adminEmail = buildWholesaleOrderAdminEmail(data, { adminUrl: `${env.NEXT_PUBLIC_SITE_URL}/admin/pedidos/${orderId}` });
-  const sends = settings.orderNotificationEmails.map((to) => ({ to, replyTo: data.email, ...adminEmail }));
-
-  for (const message of sends) {
-    try {
-      await sendEmail({
-        fromEmail: env.EMAIL_FROM_DEFAULT,
-        senderName: "IQ Kids Mayoristas",
-        replyToEmail: message.replyTo ?? undefined,
-        to: message.to,
-        subject: message.subject,
-        html: message.html,
-        text: message.text,
-      });
-    } catch (error) {
-      console.error("wholesale order email failed", { orderNumber, to: message.to, error });
-    }
-  }
 }

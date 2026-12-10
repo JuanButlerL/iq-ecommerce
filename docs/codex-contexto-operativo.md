@@ -239,6 +239,13 @@ Si se va a hacer `git pull`:
 
 ## Historial de ajustes relevantes
 
+### 2026-12-10 - Mails mayoristas: un solo mail al cliente y aviso interno con el pago (rama `fix/mails-mayoristas-unificados`, sin deployar)
+
+- Pedido 26121052: el cliente mayorista recibía "Recibimos tu pedido mayorista" y además "Tu pedido está confirmado" de logística. La unificación de noviembre (af58b05) solo cubría la automatización "Pedido recibido" de la tienda.
+- `src/features/wholesale/confirmation-email.ts` (`sendWholesaleOrderConfirmationEmails`): una sola vez, con pago confirmado o comprobante subido (pago diferido: al crear el pedido; también si lo marcan a mano como pago, comprobante o en preparación). Manda el aviso interno a Admin > Mayoristas y, solo si el pedido no tiene envío por la web, "Recibimos tu pedido mayorista". Con envío, la confirmación es el mail de logística.
+- El aviso interno ya no sale al crear el pedido (regla de Juan: mails de pedido recién con pago o comprobante). Sin migraciones: reusa `customer_confirmation_sent_at` como marca de "mails enviados".
+- Pedidos creados antes del deploy que todavía no pagaron: cuando paguen, el aviso interno sale de nuevo (ya había salido al crearse).
+
 ### 2026-12-10 - Hotfix SEO: canonical en `<head>` y www → dominio sin www (rama `hotfix/seo-canonica-www`, deployada el 2026-12-10, commit `c35ad8d` sobre `80cc479`)
 
 - Aviso de Google Search Console por canonicals: las fichas de producto streameaban la metadata dentro de `<body>` (Next 15) y el sitio respondía igual en `www` y sin `www`.
