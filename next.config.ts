@@ -1,6 +1,29 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Product pages build their metadata from the database and Next 15 streams
+  // it inside <body>; Google ignores a canonical outside <head>, so render
+  // metadata in <head> for every client.
+  htmlLimitedBots: /.*/,
+  // One host for Google: www redirects to the apex. /api stays on both hosts
+  // because Meta's WhatsApp webhook is registered at
+  // www.iqkids.com.ar/api/whatsapp/webhook and webhooks don't follow redirects.
+  async redirects() {
+    return [
+      {
+        source: "/",
+        has: [{ type: "host", value: "www.iqkids.com.ar" }],
+        destination: "https://iqkids.com.ar/",
+        permanent: true,
+      },
+      {
+        source: "/:path((?!api(?:/|$)).*)",
+        has: [{ type: "host", value: "www.iqkids.com.ar" }],
+        destination: "https://iqkids.com.ar/:path",
+        permanent: true,
+      },
+    ];
+  },
   // Brand fonts are requested from emails and from the sandboxed admin email
   // preview, which are cross-origin: browsers require CORS for web fonts.
   async headers() {
