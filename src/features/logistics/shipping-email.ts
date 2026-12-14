@@ -173,8 +173,7 @@ export function buildProofRejectedEmail(data: { firstName: string; orderNumber: 
   return { subject, html, text };
 }
 
-// Copia oculta del mail de envío. En un pedido mayorista se saca a quien ya recibe el aviso interno del pedido
-// (Admin > Mayoristas): ese aviso trae todos los datos y no hace falta un segundo mail por el mismo pedido.
+// Lista de direcciones (separadas por coma, punto y coma o espacio) sin repetidas ni las de `alreadyNotified`.
 export function shippingCopyRecipients(copies: Array<string | null | undefined>, alreadyNotified: string[] = []) {
   const skip = new Set(alreadyNotified.map((address) => address.trim().toLowerCase()).filter(Boolean));
   const seen = new Set<string>();

@@ -45,7 +45,9 @@ const payload = {
   deliveryAddressChanged: false,
 };
 
-function setup({ shipment, alreadySent = false }) {
+const shippingEmail = load('src/features/logistics/shipping-email.ts');
+
+function setup({ shipment, alreadySent = false, notify = ['interno@example.com', 'otro@example.com'], shippingBcc = 'Interno@example.com' }) {
   const sent = [];
   let claims = alreadySent ? 1 : 0;
   const prisma = {
@@ -62,33 +64,41 @@ function setup({ shipment, alreadySent = false }) {
   const mod = load('src/features/wholesale/confirmation-email.ts', {
     '@prisma/client': { Prisma: { DbNull: 'DbNull' } },
     '@/features/email/provider': { async sendEmail(message) { sent.push(message); } },
+    '@/features/logistics/settings': { async getShippingSettings() { return { shippingEmailBcc: shippingBcc }; } },
+    '@/features/logistics/shipping-email': shippingEmail,
     '@/features/wholesale/order-email': emails,
-    '@/features/wholesale/settings': { async getWholesaleSettings() { return { orderNotificationEmails: ['interno@example.com', 'otro@example.com'] }; } },
+    '@/features/wholesale/settings': { async getWholesaleSettings() { return { orderNotificationEmails: notify }; } },
     '@/lib/db/prisma': { prisma },
     '@/lib/env': { env: { canSendEmail: true, EMAIL_FROM_DEFAULT: 'no-reply@example.com', NEXT_PUBLIC_SITE_URL: 'https://iqkids.com.ar/' } },
   });
   return { send: mod.sendWholesaleOrderConfirmationEmails, sent };
 }
 
-test('with web shipping the customer only gets the logistics confirmation; IQ still gets the internal notice', async () => {
-  const { send, sent } = setup({ shipment: { id: 's1' } });
+test('with web shipping: nothing extra for whoever already gets the hidden copy of the customer email', async () => {
+  const { send, sent } = setup({ shipment: { id: 's1' }, notify: ['interno@example.com'] });
   assert.equal(await send('o1'), true);
-  assert.deepEqual(sent.map((m) => m.to), ['interno@example.com', 'otro@example.com']);
-  assert.match(sent[0].subject, /^Pedido mayorista 26121052: Tienda/);
-  assert.equal(sent[0].replyToEmail, 'cliente@example.com');
-  assert.ok(sent.every((m) => !/Recibimos/.test(m.subject)));
+  assert.equal(sent.length, 0);
 });
 
-test('without web shipping the customer gets "Recibimos tu pedido mayorista"', async () => {
+test('with web shipping: the internal notice only goes to addresses outside the logistics copy', async () => {
+  const { send, sent } = setup({ shipment: { id: 's1' } });
+  await send('o1');
+  assert.deepEqual(sent.map((m) => m.to), ['otro@example.com']);
+  assert.match(sent[0].subject, /^Pedido mayorista 26121052: Tienda/);
+});
+
+test('without web shipping: one customer email with the team in hidden copy, no separate notice', async () => {
   const { send, sent } = setup({ shipment: null });
   await send('o1');
-  assert.deepEqual(sent.map((m) => m.to), ['interno@example.com', 'otro@example.com', 'cliente@example.com']);
-  assert.equal(sent[2].subject, 'Recibimos tu pedido mayorista 26121052');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, 'cliente@example.com');
+  assert.equal(sent[0].subject, 'Recibimos tu pedido mayorista 26121052');
+  assert.equal(sent[0].bccEmail, 'interno@example.com, otro@example.com');
 });
 
 test('the emails go out only once even if payment and receipt arrive together', async () => {
-  const { send, sent } = setup({ shipment: { id: 's1' } });
+  const { send, sent } = setup({ shipment: null });
   await send('o1');
   assert.equal(await send('o1'), false);
-  assert.equal(sent.length, 2);
+  assert.equal(sent.length, 1);
 });

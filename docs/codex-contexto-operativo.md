@@ -239,6 +239,12 @@ Si se va a hacer `git pull`:
 
 ## Historial de ajustes relevantes
 
+### 2026-12-14 - Mails mayoristas: el equipo recibe el mismo mail que el cliente (rama `fix/mails-mayoristas-nico-copia-cliente`, reemplaza el criterio de `88418e6`)
+
+- Regla de Juan: como en minorista, cliente y equipo (Nico) reciben UN mail por pedido, y el del equipo es el mismo que el del cliente.
+- Con envío por la web: "Tu pedido está confirmado" al cliente con copia oculta de Admin > Logística (igual que minorista). El aviso interno "Pedido mayorista N" ya no va a quien está en esa copia.
+- Sin envío por la web: "Recibimos tu pedido mayorista" al cliente con copia oculta a la lista de aviso de Admin > Mayoristas; no sale aviso interno aparte.
+
 ### 2026-12-14 - Mails mayoristas: Nico recibe un solo mail por pedido (rama `fix/mails-mayoristas-copia-nico`)
 
 - Nico estaba en la lista de aviso de Admin > Mayoristas y en la copia oculta de Admin > Logística: por cada pedido mayorista con envío le llegaban el aviso interno y la copia del "Tu pedido está confirmado". El cliente recibía uno solo.
