@@ -10,7 +10,8 @@ import { arrivalRange, carrierTransitDays, withWindow } from "@/features/logisti
 import { splitStreetNumber } from "@/features/logistics/checkout";
 import { computePackage, type PackageLine } from "@/features/logistics/package";
 import { getDefaultWarehouse, getHolidayCalendar, getShippingSettings } from "@/features/logistics/settings";
-import { buildShipmentConfirmedEmail, trackingUrlFor } from "@/features/logistics/shipping-email";
+import { buildShipmentConfirmedEmail, shippingCopyRecipients, trackingUrlFor } from "@/features/logistics/shipping-email";
+import { getWholesaleSettings } from "@/features/wholesale/settings";
 import { getCarrierAdapter } from "@/lib/integrations/logistics";
 import { redact } from "@/lib/integrations/logistics/http";
 import { CarrierError, type CarrierCode, type CreateShipmentRequest, type CreatedShipment } from "@/lib/integrations/logistics/types";
@@ -408,13 +409,16 @@ export async function notifyCustomer(shipmentId: string) {
       totalArs: order.totalArs,
     },
   });
-  // Copia oculta: la lista de Admin > Logística (y una copia temporal opcional del servidor).
+  // Copia oculta: la lista de Admin > Logística (y una copia temporal opcional del servidor). En mayoristas, sin
+  // quienes ya reciben el aviso interno del pedido.
   const copySettings = await getShippingSettings().catch(() => null);
+  const wholesaleNotified =
+    order.channel === "WHOLESALE" ? ((await getWholesaleSettings().catch(() => null))?.orderNotificationEmails ?? []) : [];
   await sendEmail({
     fromEmail: env.EMAIL_FROM_DEFAULT,
     senderName: "IQ Kids",
     to: order.customerEmail,
-    bccEmail: [copySettings?.shippingEmailBcc?.trim(), temporaryShippingCopy()].filter(Boolean).join(", ") || null,
+    bccEmail: shippingCopyRecipients([copySettings?.shippingEmailBcc, temporaryShippingCopy()], wholesaleNotified),
     subject: email.subject,
     html: email.html,
     text: email.text,

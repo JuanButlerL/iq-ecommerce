@@ -184,3 +184,11 @@ test('mail de rechazo escapa HTML del motivo', () => {
   assert.ok(!mail.html.includes('<b>monto</b>'));
   assert.match(mail.html, /&lt;b&gt;monto/);
 });
+
+test('copia oculta del mail de envío: en mayoristas no repite a quien ya recibe el aviso interno', () => {
+  assert.equal(email.shippingCopyRecipients(['nicolas@ikifoods.com.ar', null]), 'nicolas@ikifoods.com.ar');
+  assert.equal(email.shippingCopyRecipients(['nicolas@ikifoods.com.ar'], ['Nicolas@ikifoods.com.ar']), null);
+  assert.equal(email.shippingCopyRecipients(['a@x.com, nicolas@ikifoods.com.ar', 'b@x.com'], ['nicolas@ikifoods.com.ar']), 'a@x.com, b@x.com');
+  assert.equal(email.shippingCopyRecipients(['a@x.com', 'A@x.com', '']), 'a@x.com');
+  assert.equal(email.shippingCopyRecipients([undefined, null]), null);
+});

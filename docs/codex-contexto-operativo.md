@@ -239,6 +239,11 @@ Si se va a hacer `git pull`:
 
 ## Historial de ajustes relevantes
 
+### 2026-12-14 - Mails mayoristas: Nico recibe un solo mail por pedido (rama `fix/mails-mayoristas-copia-nico`)
+
+- Nico estaba en la lista de aviso de Admin > Mayoristas y en la copia oculta de Admin > Logística: por cada pedido mayorista con envío le llegaban el aviso interno y la copia del "Tu pedido está confirmado". El cliente recibía uno solo.
+- `shippingCopyRecipients` (`src/features/logistics/shipping-email.ts`): en pedidos mayoristas, la copia oculta del mail de envío no incluye a quien ya recibe el aviso interno. Minorista no cambia. Sin migraciones.
+
 ### 2026-12-10 - Mails mayoristas: un solo mail al cliente y aviso interno con el pago (rama `fix/mails-mayoristas-unificados`, sin deployar)
 
 - Pedido 26121052: el cliente mayorista recibía "Recibimos tu pedido mayorista" y además "Tu pedido está confirmado" de logística. La unificación de noviembre (af58b05) solo cubría la automatización "Pedido recibido" de la tienda.
