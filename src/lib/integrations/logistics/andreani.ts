@@ -191,6 +191,61 @@ export function buildAndreaniOrder(request: CreateShipmentRequest, contract: str
   };
 }
 
+// GET /v1/tarifas: la respuesta tal cual la devuelve Andreani. La usa la cotización del checkout y el tarifario del admin.
+export async function requestAndreaniTariff(request: QuoteRequest): Promise<unknown> {
+  const cfg = config();
+  const params = new URLSearchParams({
+    cpDestino: request.destinationPostalCode,
+    contrato: contractFor(request.deliveryType),
+    ...(cfg.clientNumber ? { cliente: cfg.clientNumber } : {}),
+    ...(cfg.originBranch ? { sucursalOrigen: cfg.originBranch } : {}),
+  });
+  andreaniBultos(request.pkg).forEach((bulto, i) => {
+    params.set(`bultos[${i}][valorDeclarado]`, String(bulto.valorDeclaradoConImpuestos));
+    params.set(`bultos[${i}][volumen]`, String(bulto.volumenCm));
+    params.set(`bultos[${i}][kilos]`, String(bulto.kilos));
+  });
+  const response = await authed((authToken) =>
+    carrierFetch(NAME, `${cfg.baseUrl}/v1/tarifas?${params.toString()}`, {
+      headers: { "x-authorization-token": authToken },
+      timeoutMs: QUOTE_TIMEOUT_MS,
+      retryOnce: true,
+    }),
+  );
+  return response.json;
+}
+
+export type AndreaniTariffBreakdown = { total: number; distribucion: number | null; seguro: number | null };
+export type AndreaniTariff = { withTax: AndreaniTariffBreakdown; withoutTax: AndreaniTariffBreakdown | null; chargedWeightKg: number | null };
+
+function amount(value: unknown) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function breakdown(value: unknown): AndreaniTariffBreakdown | null {
+  const part = (value ?? null) as Record<string, unknown> | null;
+  const total = amount(part?.total);
+  if (!part || total === null) return null;
+  return { total, distribucion: amount(part.distribucion), seguro: amount(part.seguroDistribucion) };
+}
+
+// La tarifa cruda de Andreani (con y sin IVA, distribución y seguro), sin redondear, para el tarifario del admin.
+export function parseAndreaniTariff(json: unknown): AndreaniTariff {
+  const body = (json ?? {}) as Record<string, unknown>;
+  const withTax = breakdown(body.tarifaConIva);
+  const withoutTax = breakdown(body.tarifaSinIva);
+  const total = withTax?.total ?? withoutTax?.total ?? amount(body.total);
+  if (total === null || total <= 0) {
+    throw new CarrierError("Andreani no devolvió una tarifa para ese destino.", "INVALID_DATA", undefined, body);
+  }
+  return {
+    withTax: withTax ?? { total, distribucion: null, seguro: null },
+    withoutTax,
+    chargedWeightKg: amount(body.pesoAforado),
+  };
+}
+
 export const andreaniAdapter: CarrierAdapter = {
   code: "ANDREANI",
 
@@ -201,26 +256,7 @@ export const andreaniAdapter: CarrierAdapter = {
   },
 
   async quote(request) {
-    const cfg = config();
-    const params = new URLSearchParams({
-      cpDestino: request.destinationPostalCode,
-      contrato: contractFor(request.deliveryType),
-      ...(cfg.clientNumber ? { cliente: cfg.clientNumber } : {}),
-      ...(cfg.originBranch ? { sucursalOrigen: cfg.originBranch } : {}),
-    });
-    andreaniBultos(request.pkg).forEach((bulto, i) => {
-      params.set(`bultos[${i}][valorDeclarado]`, String(bulto.valorDeclaradoConImpuestos));
-      params.set(`bultos[${i}][volumen]`, String(bulto.volumenCm));
-      params.set(`bultos[${i}][kilos]`, String(bulto.kilos));
-    });
-    const response = await authed((authToken) =>
-      carrierFetch(NAME, `${cfg.baseUrl}/v1/tarifas?${params.toString()}`, {
-        headers: { "x-authorization-token": authToken },
-        timeoutMs: QUOTE_TIMEOUT_MS,
-        retryOnce: true,
-      }),
-    );
-    return parseAndreaniQuote(response.json);
+    return parseAndreaniQuote(await requestAndreaniTariff(request));
   },
 
   async branches(postalCode) {

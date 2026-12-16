@@ -192,3 +192,20 @@ test('copia oculta del mail de envío: en mayoristas no repite a quien ya recibe
   assert.equal(email.shippingCopyRecipients(['a@x.com', 'A@x.com', '']), 'a@x.com');
   assert.equal(email.shippingCopyRecipients([undefined, null]), null);
 });
+
+test('parseAndreaniTariff keeps the raw Andreani breakdown for the admin tariff table', () => {
+  const tariff = andreani.parseAndreaniTariff({
+    pesoAforado: '1.5',
+    tarifaSinIva: { seguroDistribucion: '100.5', distribucion: '6000', total: '6100.5' },
+    tarifaConIva: { seguroDistribucion: '121.6', distribucion: '7260', total: '7381.6' },
+  });
+  assert.deepEqual(plain(tariff), {
+    withTax: { total: 7381.6, distribucion: 7260, seguro: 121.6 },
+    withoutTax: { total: 6100.5, distribucion: 6000, seguro: 100.5 },
+    chargedWeightKg: 1.5,
+  });
+  // Same number the checkout uses (rounded up) for the same response.
+  assert.equal(andreani.parseAndreaniQuote({ tarifaConIva: { total: '7381.6' } }).priceArs, Math.ceil(tariff.withTax.total));
+  assert.deepEqual(plain(andreani.parseAndreaniTariff({ total: 500 })), { withTax: { total: 500, distribucion: null, seguro: null }, withoutTax: null, chargedWeightKg: null });
+  assert.throws(() => andreani.parseAndreaniTariff({ tarifaConIva: { total: 0 } }), /no devolvió una tarifa/);
+});
