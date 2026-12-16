@@ -146,6 +146,32 @@ test('ignora reacciones, mensajes de sistema, estados, ecos y otros numeros', as
   assert.equal(h.sent.length, 0);
 });
 
+test('no contesta respuestas a la encuesta ni a plantillas: botones, listas, Flows o mensajes citados', async () => {
+  const h = harness();
+  const result = await h.autoreply.sendAutoreplies([messageChange(AVISOS, [
+    { id: 'wamid.b', from: '549111', type: 'button', button: { text: 'Tengo una consulta', payload: 'x' }, context: { from: AVISOS, id: 'wamid.tpl' } },
+    { id: 'wamid.i', from: '549222', type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: '1', title: 'Si' } } },
+    { id: 'wamid.l', from: '549333', type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: '1', title: 'A' } } },
+    { id: 'wamid.f', from: '549444', type: 'interactive', interactive: { type: 'nfm_reply', nfm_reply: { response_json: '{}' } } },
+    { id: 'wamid.c', from: '549555', type: 'text', text: { body: 'gracias!' }, context: { from: AVISOS, id: 'wamid.encuesta' } },
+    { id: 'wamid.o', from: '549666', type: 'order', order: {} },
+  ])]);
+  assert.equal(h.sent.length, 0);
+  assert.equal(result.skipped, 6);
+  assert.equal(h.rows.length, 0);
+});
+
+test('contesta mensajes sueltos de cualquier tipo (texto, imagen, audio, sticker)', async () => {
+  const h = harness();
+  const result = await h.autoreply.sendAutoreplies([messageChange(AVISOS, [
+    { id: 'wamid.1', from: '549111', type: 'text', text: { body: 'hola' } },
+    { id: 'wamid.2', from: '549222', type: 'image', image: {} },
+    { id: 'wamid.3', from: '549333', type: 'audio', audio: {} },
+    { id: 'wamid.4', from: '549444', type: 'sticker', sticker: {} },
+  ])]);
+  assert.equal(result.sent, 4);
+});
+
 test('nunca contesta por el numero de Nico, aunque se lo configure por error', async () => {
   const h = harness({ env: { WHATSAPP_AUTOREPLY_PHONE_NUMBER_ID: NICO } });
   await h.autoreply.sendAutoreplies([messageChange(NICO, [{ id: 'wamid.1', from: '549111', type: 'text' }])]);

@@ -8,7 +8,8 @@ Cuando alguien le escribe al número de avisos **+54 9 11 7651-2762** (Cloud API
 
 > ¡Hola! Este número solo envía avisos y no recibe consultas. Escribile a Nico acá: https://wa.me/5491173933235
 
-- Responde solo a mensajes entrantes (`field = messages` con `value.messages`). No responde a estados, ecos (`smb_message_echoes`), reacciones ni mensajes de sistema.
+- Responde solo a mensajes entrantes sueltos (`field = messages` con `value.messages`). No responde a estados, ecos (`smb_message_echoes`), reacciones ni mensajes de sistema. Tampoco a respuestas a nuestras plantillas: botones (`button`), listas, botones interactivos y Flows (`interactive`), pedidos (`order`) ni mensajes que citan uno nuestro (con `context`).
+- No toca ningún envío. La encuesta (plantilla `encuestas_clientes_spanish`, que se contesta en un Google Form por botón URL), los envíos masivos y `pedido_despachado` siguen saliendo igual. El cambio solo actúa sobre los mensajes que llegan.
 - Nunca responde por el número de Nico (`1067901893077644`), aunque se lo configure por error.
 - Las respuestas quedan en `whatsapp_webhook_events` con `field = 'autoreply_sent'` y `payload.wa_id`. Esas filas sirven para el límite de 24 h. Si Meta falla, la fila queda `FAILED` con el error y el próximo mensaje de esa persona vuelve a intentar.
 - Si falla el envío o la base, se loguea `[whatsapp] respuesta automatica ...` y el webhook igual responde 200.

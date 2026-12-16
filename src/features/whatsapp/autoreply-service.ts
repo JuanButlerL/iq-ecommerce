@@ -11,10 +11,11 @@ export const AUTOREPLY_FIELD = "autoreply_sent";
 
 // Numero de Nico (coexistencia con la app WhatsApp Business): lo atiende una persona.
 const PROTECTED_PHONE_NUMBER_IDS = new Set(["1067901893077644"]);
-const SKIPPED_MESSAGE_TYPES = new Set(["reaction", "system", "unsupported", "ephemeral"]);
+// Respuestas a plantillas (botones, listas, Flows) y reacciones no son consultas sueltas: no se contestan.
+const SKIPPED_MESSAGE_TYPES = new Set(["reaction", "system", "unsupported", "ephemeral", "interactive", "button", "order"]);
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 
-type IncomingMessage = { id?: string; from?: string; type?: string };
+type IncomingMessage = { id?: string; from?: string; type?: string; context?: Record<string, unknown> };
 
 export type AutoreplyChange = {
   field?: string;
@@ -46,7 +47,8 @@ export async function sendAutoreplies(changes: AutoreplyChange[], wabaId: string
     for (const message of change.value?.messages ?? []) {
       const from = message.from?.trim();
 
-      if (!from || !message.id || SKIPPED_MESSAGE_TYPES.has(message.type ?? "")) {
+      // Con context es una respuesta (o reenvio) de un mensaje nuestro, por ejemplo la encuesta.
+      if (!from || !message.id || SKIPPED_MESSAGE_TYPES.has(message.type ?? "") || message.context) {
         result.skipped += 1;
         continue;
       }
