@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db/prisma";
 import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors/app-error";
 
+import { sendAutoreplies, type AutoreplyChange } from "@/features/whatsapp/autoreply-service";
+
 type WhatsappWebhookChange = {
   field?: string;
   value?: Record<string, unknown> & {
@@ -79,7 +81,20 @@ export async function handleWhatsappWebhook(request: Request) {
     skipDuplicates: true,
   });
 
+  await runAutoreplies(payload);
+
   return { ok: true, stored: result.count };
+}
+
+// La respuesta automatica nunca debe romper el webhook: Meta tiene que recibir siempre 200.
+async function runAutoreplies(payload: WhatsappWebhookPayload) {
+  for (const entry of payload.entry ?? []) {
+    try {
+      await sendAutoreplies((entry.changes ?? []) as AutoreplyChange[], entry.id ?? null);
+    } catch (error) {
+      console.error("[whatsapp] respuesta automatica", error instanceof Error ? error.message : error);
+    }
+  }
 }
 
 function validateWebhookSignature(rawBody: string, header: string | null) {

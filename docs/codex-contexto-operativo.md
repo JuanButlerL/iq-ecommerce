@@ -239,6 +239,13 @@ Si se va a hacer `git pull`:
 
 ## Historial de ajustes relevantes
 
+### 2026-12-16 - WhatsApp: respuesta automática del número de avisos (rama `feat/whatsapp-autoreply-api`, sin deployar)
+
+- El +54 9 11 7651-2762 (Cloud API, `1210396342161310`) no lo atiende nadie. A quien le escribe, el webhook le contesta una vez cada 24 h con el link a Nico (wa.me/5491173933235).
+- `src/features/whatsapp/autoreply-service.ts`, llamado desde `webhook-service.ts`. Las respuestas quedan en `whatsapp_webhook_events` (`field = 'autoreply_sent'`). Nunca responde por el número de Nico, y si falla el envío el webhook igual responde 200.
+- Variables nuevas: `WHATSAPP_AUTOREPLY_ACCESS_TOKEN` (sin ella no responde) y `WHATSAPP_AUTOREPLY_PHONE_NUMBER_ID` (por defecto `1210396342161310`). Sin migración.
+- Falta suscribir la WABA `2823715747991529` a la app `bot_ia_iqkids`: hoy no lo está, y sin eso el webhook no recibe esos mensajes. Detalle en `docs/deploy-whatsapp-autoreply.md`.
+
 ### 2026-12-14 - Mails mayoristas: el equipo recibe el mismo mail que el cliente (rama `fix/mails-mayoristas-nico-copia-cliente`, reemplaza el criterio de `88418e6`)
 
 - Regla de Juan: como en minorista, cliente y equipo (Nico) reciben UN mail por pedido, y el del equipo es el mismo que el del cliente.

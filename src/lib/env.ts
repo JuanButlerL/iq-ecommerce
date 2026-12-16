@@ -65,6 +65,8 @@ const envSchema = z.object({
   WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID: z.string().optional().or(z.literal("")),
   WHATSAPP_GRAPH_API_VERSION: z.string().default("v25.0"),
   WHATSAPP_TOKEN_ENCRYPTION_KEY: z.string().optional().or(z.literal("")),
+  WHATSAPP_AUTOREPLY_PHONE_NUMBER_ID: z.string().default("1210396342161310"),
+  WHATSAPP_AUTOREPLY_ACCESS_TOKEN: z.string().optional().or(z.literal("")),
   DEV_ADMIN_BYPASS: z.enum(["true", "false"]).default("false"),
 });
 
@@ -131,6 +133,8 @@ const parsedEnv = envSchema.parse({
   WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID: process.env.WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID,
   WHATSAPP_GRAPH_API_VERSION: process.env.WHATSAPP_GRAPH_API_VERSION || undefined,
   WHATSAPP_TOKEN_ENCRYPTION_KEY: process.env.WHATSAPP_TOKEN_ENCRYPTION_KEY,
+  WHATSAPP_AUTOREPLY_PHONE_NUMBER_ID: process.env.WHATSAPP_AUTOREPLY_PHONE_NUMBER_ID || undefined,
+  WHATSAPP_AUTOREPLY_ACCESS_TOKEN: process.env.WHATSAPP_AUTOREPLY_ACCESS_TOKEN,
   DEV_ADMIN_BYPASS: process.env.DEV_ADMIN_BYPASS,
 });
 
