@@ -154,12 +154,22 @@ export function ProductForm({ mode, productId, initialValue }: ProductFormProps)
           value={form.visualTextHex}
           onChange={(event) => setForm((current) => ({ ...current, visualTextHex: event.target.value }))}
         />
-        <Input
-          placeholder="Orden"
-          type="number"
-          value={form.sortOrder}
-          onChange={(event) => setForm((current) => ({ ...current, sortOrder: Number(event.target.value) }))}
-        />
+        <label className="flex flex-col gap-1 text-sm text-brand-ink/70">
+          <span>Orden en la página Productos (1 = primero)</span>
+          <Input
+            placeholder="Orden"
+            type="number"
+            value={form.sortOrder}
+            onChange={(event) => setForm((current) => ({ ...current, sortOrder: Number(event.target.value) }))}
+          />
+          <span className="text-xs text-brand-ink/55">
+            El orden de los productos en la Home se cambia en{" "}
+            <a href="/admin/home-productos" className="underline">
+              Home productos
+            </a>
+            .
+          </span>
+        </label>
         <div className="flex flex-col gap-3 md:col-span-2 sm:flex-row sm:flex-wrap sm:gap-4">
           <Checkbox
             label="Activo"
