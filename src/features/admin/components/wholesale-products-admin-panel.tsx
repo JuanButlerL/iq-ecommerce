@@ -146,6 +146,8 @@ function ProductRow({
   const [saved, setSaved] = useState(false);
 
   const price = Number(values.priceArs) || 0;
+  // Lo que se está escribiendo en "Precio por barrita" (con decimales); al salir del campo se muestra el calculado.
+  const [perUnitDraft, setPerUnitDraft] = useState<string | null>(null);
   const units = Number(values.unitsPerDisplay) || 0;
   const boxDisplays = Number(values.boxDisplays) || 0;
   const fixedComponents = retailProducts
@@ -448,6 +450,28 @@ function ProductRow({
           />
         </div>
         <p className="mt-1 text-xs text-brand-ink/50">Sin número de paso, el producto va en “Otras opciones”, debajo de la escalera.</p>
+        {values.kind === "FIXED" && displays > 0 && units > 0 ? (
+          <label className="mt-3 grid max-w-sm gap-1.5 text-sm font-bold text-brand-ink">
+            Precio por barrita (ARS)
+            <Input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step={0.5}
+              placeholder="1652.5"
+              value={perUnitDraft ?? (price > 0 ? String(Math.round((price / (displays * units)) * 100) / 100) : "")}
+              onBlur={() => setPerUnitDraft(null)}
+              onChange={(event) => {
+                setPerUnitDraft(event.target.value);
+                const perUnit = Number(event.target.value.replace(",", "."));
+                set("priceArs", Number.isFinite(perUnit) && perUnit > 0 ? String(Math.round(perUnit * displays * units)) : "");
+              }}
+            />
+            <span className="text-xs font-normal text-brand-ink/50">
+              Calcula solo el {priceLabel.toLowerCase()} de arriba ({displays * units} barritas). Podés cargar uno u otro. Con IVA.
+            </span>
+          </label>
+        ) : null}
         <div className="mt-4">
           <p className="text-sm font-bold text-brand-ink">Envío de este producto</p>
           <p className="text-xs text-brand-ink/55">

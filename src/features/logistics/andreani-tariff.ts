@@ -117,7 +117,8 @@ export async function defaultDeclaredPerDisplay(channel: SalesChannel) {
   if (channel === "WHOLESALE") {
     // Precio de una unidad de venta dividido los displays que trae (composición fija o caja a elección), igual que el checkout.
     const products = await prisma.wholesaleProduct.findMany({
-      where: { active: true },
+      // Los productos "solo versión nueva" (pedido de prueba, pallet) no mueven el valor sugerido de la web actual.
+      where: { active: true, v2Only: false },
       select: { priceArs: true, kind: true, boxDisplays: true, components: { select: { quantity: true } } },
     });
     return median(products.map((product) => product.priceArs / Math.max(1, displaysPerUnit(product))));

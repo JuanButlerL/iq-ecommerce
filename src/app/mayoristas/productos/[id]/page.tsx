@@ -41,7 +41,10 @@ export default async function WholesaleProductPage({ params }: { params: Promise
     notFound();
   }
 
-  const others = products.filter((item) => item.id !== product.id);
+  // Los productos "solo versión nueva" no se ofrecen como otros productos de la web mayorista actual.
+  const v2OnlyIds = new Set(wholesaleProducts.filter((item) => item.v2Only).map((item) => item.id));
+  const others = products.filter((item) => item.id !== product.id && !v2OnlyIds.has(item.id));
+  const isTrial = Boolean(product.firstPurchaseOnly);
   const unitPrice = formatArs(Math.round(product.priceArs / Math.max(1, product.unitsPerDisplay * product.displays)));
   const isSingle = product.kind === "FIXED" && product.displays === 1;
   const texts = resolveWholesaleTexts(product);
@@ -126,11 +129,21 @@ export default async function WholesaleProductPage({ params }: { params: Promise
           ) : null}
 
           <p className="text-sm font-bold text-brand-ink/60">
-            Pedido mínimo: {settings.minDisplays} display{settings.minDisplays === 1 ? "" : "s"} en total, podés combinar productos.
+            {isTrial
+              ? "Pedido de prueba: es solo para tu primera compra, va solo y es una unidad."
+              : `Pedido mínimo: ${settings.minDisplays} display${settings.minDisplays === 1 ? "" : "s"} en total, podés combinar productos.`}
           </p>
 
           {product.soldOut ? (
             <p className="flex h-12 items-center justify-center rounded-full bg-brand-ink/5 text-sm font-extrabold text-brand-ink/50">Sin stock. Volvé pronto.</p>
+          ) : isTrial ? (
+            // El pedido de prueba se elige en la escalera de la versión nueva, que controla que vaya solo y sea una unidad.
+            <Link
+              href="/mayoristas-v2#productos"
+              className="flex h-12 items-center justify-center rounded-full bg-brand-pink text-sm font-extrabold text-white shadow-soft transition hover:bg-[#ea737d]"
+            >
+              Elegirlo en la página mayorista
+            </Link>
           ) : product.kind === "CUSTOM" ? (
             <WholesaleBoxBuilder product={product} />
           ) : (

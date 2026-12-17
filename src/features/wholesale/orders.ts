@@ -52,18 +52,26 @@ export function isPaymentMethodEnabled(method: WholesalePaymentMethod, settings:
 // (mayoristas o de la tienda) con ese mail o teléfono. Los cancelados y vencidos no cuentan.
 async function assertFirstPurchase(input: { customerId: string | null; cuit: string; email: string; phone: string }) {
   const phoneDigits = input.phone.replace(/\D/g, "").slice(-8);
-  const previous = await prisma.order.count({
-    where: {
-      orderStatus: { notIn: [OrderStatus.CANCELLED, OrderStatus.EXPIRED] },
-      OR: [
-        ...(input.customerId ? [{ wholesaleCustomerId: input.customerId }] : []),
-        { wholesaleCustomer: { cuit: input.cuit } },
-        { customerEmail: { equals: input.email, mode: "insensitive" as const } },
-        ...(phoneDigits.length === 8 ? [{ customerPhone: { endsWith: phoneDigits } }] : []),
-      ],
-    },
-  });
-  if (previous > 0) {
+  const [previous, samePhone] = await Promise.all([
+    prisma.order.count({
+      where: {
+        orderStatus: { notIn: [OrderStatus.CANCELLED, OrderStatus.EXPIRED] },
+        OR: [
+          ...(input.customerId ? [{ wholesaleCustomerId: input.customerId }] : []),
+          { wholesaleCustomer: { cuit: input.cuit } },
+          { customerEmail: { equals: input.email, mode: "insensitive" as const } },
+        ],
+      },
+    }),
+    // El teléfono se guarda como lo escribió el cliente ("11 5555-0001", "+54 9 11 5555 0001"): se comparan los últimos 8 números.
+    phoneDigits.length === 8
+      ? prisma.$queryRaw<{ count: bigint }[]>`
+          SELECT COUNT(*)::bigint AS count FROM "orders"
+          WHERE "order_status"::text NOT IN ('CANCELLED', 'EXPIRED')
+            AND RIGHT(REGEXP_REPLACE(COALESCE("customer_phone", ''), '[^0-9]', '', 'g'), 8) = ${phoneDigits}`.then((rows) => Number(rows[0]?.count ?? 0))
+      : Promise.resolve(0),
+  ]);
+  if (previous + samePhone > 0) {
     throw new AppError(
       "El pedido de prueba es para quienes todavía no nos conocen, y vemos que ya nos compraste. ¡Gracias por volver! Elegí un bulto o escribinos por WhatsApp.",
       400,
