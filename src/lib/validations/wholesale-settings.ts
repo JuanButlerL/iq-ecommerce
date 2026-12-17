@@ -17,7 +17,8 @@ export const wholesaleSettingsSchema = z
       .number({ invalid_type_error: "El descuento debe ser un número." })
       .min(0, "El descuento no puede ser negativo.")
       .max(50, "El descuento por transferencia puede ser como máximo 50%."),
-    freeShippingThresholdArs: z.number().int().min(1, "El monto de envío gratis tiene que ser mayor a 0.").nullable(),
+    // Se edita en Admin > Mayorista > Envíos; si no viene, no se toca.
+    freeShippingThresholdArs: z.number().int().min(1, "El monto de envío gratis tiene que ser mayor a 0.").nullable().optional(),
     orderNotificationEmails: z
       .array(z.string().trim().toLowerCase().email("Revisá los emails de aviso."))
       .max(5, "Podés cargar hasta 5 emails de aviso."),

@@ -10,6 +10,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { formatArs } from "@/lib/utils/currency";
+import Link from "next/link";
 
 type SettingsFormProps = {
   settings: Omit<StoreSettings, "bankTransferDiscountPercentage"> & {
@@ -80,7 +82,13 @@ export function SettingsForm({ settings, shippingRules }: SettingsFormProps) {
           <Input type="number" value={form.minimumOrderAmount} onChange={(event) => setForm((current) => ({ ...current, minimumOrderAmount: Number(event.target.value) }))} placeholder="20000" />
         </Field>
         <Field label="Envío gratis desde">
-          <Input type="number" value={form.freeShippingThreshold} onChange={(event) => setForm((current) => ({ ...current, freeShippingThreshold: Number(event.target.value) }))} placeholder="60000" />
+          <p className="text-sm text-brand-ink/70">
+            {formatArs(settings.freeShippingThreshold)}. Se cambia en{" "}
+            <Link href="/admin/envios" className="font-bold text-brand-pink hover:underline">
+              Envíos
+            </Link>
+            , junto con el descuento de envío.
+          </p>
         </Field>
         <Field label="Costo fijo de envío nacional">
           <Input type="number" value={form.flatShippingPrice} onChange={(event) => setForm((current) => ({ ...current, flatShippingPrice: Number(event.target.value) }))} placeholder="Costo en ARS" />
@@ -347,7 +355,8 @@ export function SettingsForm({ settings, shippingRules }: SettingsFormProps) {
             const response = await fetch("/api/admin/settings", {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(form),
+              // El envío gratis se guarda desde Admin > Envíos: no se manda para no pisarlo.
+              body: JSON.stringify({ ...form, freeShippingThreshold: undefined }),
             });
             const payload = await response.json();
 

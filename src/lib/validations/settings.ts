@@ -12,7 +12,8 @@ export const storeSettingsSchema = z.object({
   bankHolder: z.string().min(2).max(120),
   bankTaxId: z.string().min(5).max(20),
   minimumOrderAmount: z.coerce.number().int().min(0),
-  freeShippingThreshold: z.coerce.number().int().min(0),
+  // Se edita en Admin > Envíos; si no viene, no se toca.
+  freeShippingThreshold: z.coerce.number().int().min(0).optional(),
   flatShippingPrice: z.coerce.number().int().min(0),
   shippingMode: z.nativeEnum(ShippingMode),
   activeShippingRuleId: z.string().uuid().optional().or(z.literal("")),

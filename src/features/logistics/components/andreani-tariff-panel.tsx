@@ -129,7 +129,7 @@ export function AndreaniTariffPanel({ context, title }: Props) {
   return (
     <Card className="space-y-5 p-4 md:p-6">
       <div>
-        <h1 className="font-display text-3xl text-brand-ink md:text-4xl">{title}</h1>
+        <h2 className="font-display text-2xl text-brand-ink md:text-3xl">{title}</h2>
         <div className="mt-2 max-w-3xl space-y-1 text-sm leading-6 text-brand-ink/70">
           <p>
             Precios crudos que devuelve hoy la API de Andreani, con IVA, por provincia (CP de la capital) y tamaño de pedido. Es solo para consultar: no cambia

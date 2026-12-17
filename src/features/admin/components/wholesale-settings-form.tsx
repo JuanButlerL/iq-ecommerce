@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { formatArs } from "@/lib/utils/currency";
 
 type WholesaleSettingsFormProps = {
   settings: {
@@ -60,7 +61,6 @@ export function WholesaleSettingsForm({ settings, bankAccount }: WholesaleSettin
     echeqInstructions: settings.echeqInstructions ?? "",
     enableBankTransferDiscount: settings.enableBankTransferDiscount,
     bankTransferDiscountPercentage: String(settings.bankTransferDiscountPercentage),
-    freeShippingThresholdArs: settings.freeShippingThresholdArs ? String(settings.freeShippingThresholdArs) : "",
     orderNotificationEmails: settings.orderNotificationEmails.join("\n"),
   });
   const [saving, setSaving] = useState(false);
@@ -89,7 +89,6 @@ export function WholesaleSettingsForm({ settings, bankAccount }: WholesaleSettin
           echeqInstructions: values.echeqInstructions,
           enableBankTransferDiscount: values.enableBankTransferDiscount,
           bankTransferDiscountPercentage: Number(values.bankTransferDiscountPercentage.replace(",", ".")) || 0,
-          freeShippingThresholdArs: values.freeShippingThresholdArs.trim() ? Number.parseInt(values.freeShippingThresholdArs, 10) || 0 : null,
           orderNotificationEmails: values.orderNotificationEmails
             .split(/[\n,;]/)
             .map((email) => email.trim())
@@ -183,7 +182,7 @@ export function WholesaleSettingsForm({ settings, bankAccount }: WholesaleSettin
         title="Envío"
         description={
           <>
-            Los costos por provincia están en{" "}
+            Todo lo del envío (gratis desde, descuento y tarifario) está en{" "}
             <Link href="/admin/mayoristas/envios" className="font-bold text-brand-pink hover:underline">
               Envíos mayoristas
             </Link>
@@ -191,17 +190,13 @@ export function WholesaleSettingsForm({ settings, bankAccount }: WholesaleSettin
           </>
         }
       >
-        <Field label="Envío gratis desde (ARS)" hint="Vacío = los pedidos mayoristas siempre pagan envío.">
-          <Input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            step={1}
-            value={values.freeShippingThresholdArs}
-            onChange={(event) => set("freeShippingThresholdArs", event.target.value)}
-            className="max-w-[240px]"
-          />
-        </Field>
+        <p className="text-sm text-brand-ink/70">
+          Envío gratis: <strong>{settings.freeShippingThresholdArs ? `desde ${formatArs(settings.freeShippingThresholdArs)}` : "desactivado"}</strong>. Se cambia en{" "}
+          <Link href="/admin/mayoristas/envios" className="font-bold text-brand-pink hover:underline">
+            Envíos mayoristas
+          </Link>
+          , junto con el descuento de envío.
+        </p>
       </Section>
 
       <Section title="Avisos de pedidos">
