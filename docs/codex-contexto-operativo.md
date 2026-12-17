@@ -239,6 +239,13 @@ Si se va a hacer `git pull`:
 
 ## Historial de ajustes relevantes
 
+### 2026-12-17 - Deploy conjunto en producción: respuesta automática de WhatsApp + tarifario Andreani en Admin > Envíos (`40c42ca`, ya en main)
+
+- Deployado el 17/12 a las ~06:25 ART desde `deploy/2026-12-17` (= `feat/whatsapp-autoreply-api` + `feat/tarifario-andreani-admin`, sobre `14dcb47`). Sin migraciones. Un solo build y reinicio.
+- Chequeos: `/`, `/carrito` y `/mayoristas` dan 200. El checkout cotiza Andreani (CP 5000: domicilio $12.621, sucursal $9.461). `/api/admin/andreani-tariff` responde 401 sin sesión y no hay errores en los logs.
+- La WABA de avisos `2823715747991529` quedó suscrita a `bot_ia_iqkids`: `subscribed_apps` estaba vacío y ahora la lista. El webhook ya guarda eventos de esa cuenta. `WHATSAPP_AUTOREPLY_ACCESS_TOKEN` se cargó en `.env.production` el 16/12 (backup `.env.production.bak-20261216-2147`).
+- Rollback: `git checkout --detach 14dcb47`, build y up. Para apagar solo la respuesta, sacar la variable y `up -d app`.
+
 ### 2026-12-16 - WhatsApp: respuesta automática del número de avisos (rama `feat/whatsapp-autoreply-api`, sin deployar)
 
 - El +54 9 11 7651-2762 (Cloud API, `1210396342161310`) no lo atiende nadie. A quien le escribe, el webhook le contesta una vez cada 24 h con el link a Nico (wa.me/5491173933235).
