@@ -152,6 +152,12 @@ export default async function AdminOrderDetailPage({
                 <span className="font-bold text-green-700">- {formatArs(order.discountArs)}</span>
               </div>
             ) : null}
+            {order.wholesalePriceListName ? (
+              <div className="flex items-center justify-between">
+                <span>Lista de precios</span>
+                <span className="font-bold">{order.wholesalePriceListName}</span>
+              </div>
+            ) : null}
             {order.extraDiscountArs > 0 ? (
               <div className="flex items-center justify-between">
                 <span>Descuento especial CUIT ({Number(order.extraDiscountPercentage ?? 0)}%)</span>

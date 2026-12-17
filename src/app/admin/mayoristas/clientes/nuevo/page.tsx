@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { WholesaleCustomerForm } from "@/features/admin/components/wholesale-customer-form";
 import { EMPTY_WHOLESALE_CUSTOMER } from "@/features/wholesale/customer-form-values";
+import { getWholesalePriceListOptions } from "@/features/wholesale/price-lists";
 import { getWholesaleContent } from "@/features/wholesale/queries";
 import { requireAdminSection } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
@@ -10,8 +11,9 @@ import { prisma } from "@/lib/db/prisma";
 export default async function AdminNewWholesaleCustomerPage({ searchParams }: { searchParams: Promise<{ consulta?: string }> }) {
   await requireAdminSection("wholesale");
   const { consulta } = await searchParams;
-  const [content, lead] = await Promise.all([
+  const [content, priceLists, lead] = await Promise.all([
     getWholesaleContent(),
+    getWholesalePriceListOptions(),
     consulta && /^[0-9a-f-]{36}$/i.test(consulta) ? prisma.wholesaleLead.findUnique({ where: { id: consulta } }) : null,
   ]);
 
@@ -48,7 +50,7 @@ export default async function AdminNewWholesaleCustomerPage({ searchParams }: { 
           </p>
         ) : null}
       </div>
-      <WholesaleCustomerForm leadId={lead?.id ?? null} initialValues={initialValues} businessTypes={content.contact.businessTypes} />
+      <WholesaleCustomerForm leadId={lead?.id ?? null} initialValues={initialValues} businessTypes={content.contact.businessTypes} priceLists={priceLists} />
     </div>
   );
 }

@@ -29,6 +29,25 @@ export function buildWholesaleShippingSettings(rule: WholesaleShippingRule, free
   };
 }
 
+// Lista de precios del cliente (ej. Distribuidor), lista para calcular en el carrito y en el servidor.
+// prices va por id de producto mayorista; un producto que no está en la lista se cobra a su precio de siempre.
+export type WholesalePriceListTerms = {
+  id: string;
+  name: string;
+  minDisplays: number | null;
+  prices: Record<string, number>;
+};
+
+export function resolveWholesaleUnitPrice(product: { id: string; priceArs: number }, priceList: WholesalePriceListTerms | null | undefined) {
+  const listPrice = priceList?.prices[product.id];
+  return typeof listPrice === "number" && Number.isFinite(listPrice) && listPrice > 0 ? listPrice : product.priceArs;
+}
+
+export function resolveWholesaleMinDisplays(globalMinDisplays: number, priceList: WholesalePriceListTerms | null | undefined) {
+  const listMin = priceList?.minDisplays;
+  return typeof listMin === "number" && listMin > 0 ? listMin : globalMinDisplays;
+}
+
 export type WholesalePricingInput = {
   lines: { priceArs: number; quantity: number }[];
   extraDiscountPercentage: number;

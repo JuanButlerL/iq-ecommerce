@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { hasWholesaleAccess } from "@/features/wholesale/access";
 import { WholesaleCheckout } from "@/features/wholesale/components/wholesale-checkout";
 import { getTrustedWholesaleCustomerIds } from "@/features/wholesale/device";
-import { toWholesaleCustomerProfile } from "@/features/wholesale/identify";
+import { WHOLESALE_CUSTOMER_PROFILE_INCLUDE, toWholesaleCustomerProfile } from "@/features/wholesale/identify";
 import { getPublicWholesaleProducts, toWholesaleSaleProduct } from "@/features/wholesale/products";
 import { isPaymentMethodEnabled } from "@/features/wholesale/orders";
 import { getWholesaleContent } from "@/features/wholesale/queries";
@@ -36,7 +36,11 @@ export default async function WholesaleCartPage() {
   // Un navegador recordado arranca con sus clientes ya identificados.
   const trustedCustomers =
     trustedIds.length > 0
-      ? await prisma.wholesaleCustomer.findMany({ where: { id: { in: trustedIds }, active: true }, orderBy: { createdAt: "asc" } })
+      ? await prisma.wholesaleCustomer.findMany({
+          where: { id: { in: trustedIds }, active: true },
+          orderBy: { createdAt: "asc" },
+          include: WHOLESALE_CUSTOMER_PROFILE_INCLUDE,
+        })
       : [];
 
   return (
@@ -64,7 +68,10 @@ export default async function WholesaleCartPage() {
         })),
       }}
       businessTypes={content.contact.businessTypes}
-      trustedCustomers={trustedCustomers.map(toWholesaleCustomerProfile)}
+      // Primero el último con el que se identificó este navegador: el mismo cuyos precios se ven en /mayoristas.
+      trustedCustomers={[...trustedCustomers]
+        .sort((a, b) => trustedIds.indexOf(a.id) - trustedIds.indexOf(b.id))
+        .map(toWholesaleCustomerProfile)}
     />
   );
 }

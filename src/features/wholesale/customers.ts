@@ -44,6 +44,7 @@ export async function getWholesaleCustomers({ search, filter }: { search?: strin
     where: { AND: [filterWhere[filter], ...(searchWhere ? [searchWhere] : [])] },
     orderBy: { createdAt: "desc" },
     take: 500,
+    include: { priceList: { select: { name: true } } },
   });
 }
 
@@ -123,6 +124,9 @@ function parseCustomer(payload: unknown) {
 function toFriendlyError(error: unknown) {
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
     return new AppError("Ya hay un cliente con ese CUIT. Buscalo en el listado para editarlo.", 409, true);
+  }
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+    return new AppError("La lista de precios elegida ya no existe. Recargá la página y elegí otra.", 400, true);
   }
 
   return error;

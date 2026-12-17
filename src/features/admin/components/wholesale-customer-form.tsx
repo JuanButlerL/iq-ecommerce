@@ -25,6 +25,7 @@ type WholesaleCustomerFormProps = {
   initialValues: WholesaleCustomerFormValues;
   businessTypes: string[];
   otherCuits?: { id: string; cuit: string; label: string }[];
+  priceLists?: { id: string; name: string }[];
   meta?: ReactNode;
 };
 
@@ -50,7 +51,7 @@ function Section({ title, description, children }: { title: string; description?
   );
 }
 
-export function WholesaleCustomerForm({ customerId, leadId, initialValues, businessTypes, otherCuits = [], meta }: WholesaleCustomerFormProps) {
+export function WholesaleCustomerForm({ customerId, leadId, initialValues, businessTypes, otherCuits = [], priceLists = [], meta }: WholesaleCustomerFormProps) {
   const router = useRouter();
   const [values, setValues] = useState(initialValues);
   const [saving, setSaving] = useState(false);
@@ -76,6 +77,7 @@ export function WholesaleCustomerForm({ customerId, leadId, initialValues, busin
           ...values,
           taxCondition: values.taxCondition || null,
           preferredCarrier: values.preferredCarrier || null,
+          priceListId: values.priceListId || null,
           shippingPriceArs: values.shippingPriceArs.trim() === "" ? null : Math.round(Number(values.shippingPriceArs.replace(/\D/g, "")) || 0),
           extraDiscountPercentage: Number(values.extraDiscountPercentage.replace(",", ".")) || 0,
           leadId: leadId ?? null,
@@ -223,7 +225,28 @@ export function WholesaleCustomerForm({ customerId, leadId, initialValues, busin
         <Field label="Precio de envío fijo ($)" hint="Para entregas grandes con costo propio (ej. 25.000 por bulto en CABA). Vacío = el que calcula la web.">
           <Input inputMode="numeric" value={values.shippingPriceArs} onChange={(event) => set("shippingPriceArs", event.target.value)} placeholder="Ej: 25000" />
         </Field>
-        <Field label="Descuento extra para este CUIT (%)" hint="Se suma a los precios mayoristas. 0 = sin descuento especial.">
+        <Field
+          label="Lista de precios"
+          hint={
+            <>
+              Define el precio de cada producto y el pedido mínimo de este CUIT. Las listas se arman en{" "}
+              <Link href="/admin/mayoristas/listas" className="font-bold text-brand-pink hover:underline">
+                Listas de precios
+              </Link>
+              .
+            </>
+          }
+        >
+          <Select value={values.priceListId} onChange={(event) => set("priceListId", event.target.value)}>
+            <option value="">Comercio (precios y mínimo de siempre)</option>
+            {priceLists.map((list) => (
+              <option key={list.id} value={list.id}>
+                {list.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Descuento extra para este CUIT (%)" hint="Se aplica arriba de la lista de precios. 0 = sin descuento especial.">
           <Input
             inputMode="decimal"
             value={values.extraDiscountPercentage}

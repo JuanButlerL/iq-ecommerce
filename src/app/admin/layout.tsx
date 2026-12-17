@@ -23,6 +23,7 @@ const navigation = [
   { group: "Mayorista", section: "wholesale", href: "/admin/mayoristas/clientes", label: "Clientes", icon: <Users className="h-4 w-4" />, prefetch: false, matchPrefix: true },
   { group: "Mayorista", section: "wholesale", href: "/admin/mayoristas/consultas", label: "Consultas", icon: <Inbox className="h-4 w-4" />, prefetch: false },
   { group: "Mayorista", section: "wholesale", href: "/admin/mayoristas/productos", label: "Productos y precios", icon: <Package className="h-4 w-4" /> },
+  { group: "Mayorista", section: "wholesale", href: "/admin/mayoristas/listas", label: "Listas de precios", icon: <BadgePercent className="h-4 w-4" /> },
   { group: "Mayorista", section: "wholesale", href: "/admin/mayoristas/envios", label: "Envios", icon: <Truck className="h-4 w-4" /> },
   { group: "Mayorista", section: "wholesale", href: "/admin/mayoristas/condiciones", label: "Condiciones", icon: <Receipt className="h-4 w-4" /> },
   { group: "Mayorista", section: "wholesale", href: "/admin/mayoristas/landing", label: "Landing", icon: <Store className="h-4 w-4" />, matchPrefix: true },

@@ -2,6 +2,8 @@ import type { WholesaleCustomer } from "@prisma/client";
 
 import { canRememberWholesaleDevices, getTrustedWholesaleCustomerIds, trustWholesaleCustomer } from "@/features/wholesale/device";
 import { sendWholesaleNewDeviceNotice } from "@/features/wholesale/new-device-notice";
+import { WHOLESALE_PRICE_LIST_INCLUDE, toPriceListTerms, type WholesalePriceListWithPrices } from "@/features/wholesale/price-lists";
+import type { WholesalePriceListTerms } from "@/features/wholesale/pricing";
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/errors/app-error";
 import { normalizeCuit } from "@/lib/utils/cuit";
@@ -25,6 +27,8 @@ export type WholesaleCustomerProfile = {
   reference: string | null;
   allowDeferredPayment: boolean;
   extraDiscountPercentage: number;
+  // Lista de precios asignada (precios por producto y mínimo). null = precios y mínimo de siempre.
+  priceList: WholesalePriceListTerms | null;
 };
 
 export type WholesaleIdentifyResult =
@@ -32,7 +36,12 @@ export type WholesaleIdentifyResult =
   | { status: "needs_cuit" }
   | { status: "recognized"; customers: WholesaleCustomerProfile[] };
 
-export function toWholesaleCustomerProfile(customer: WholesaleCustomer): WholesaleCustomerProfile {
+export type WholesaleCustomerWithPriceList = WholesaleCustomer & { priceList: WholesalePriceListWithPrices | null };
+
+// Para traer al cliente con lo que necesita toWholesaleCustomerProfile.
+export const WHOLESALE_CUSTOMER_PROFILE_INCLUDE = { priceList: { include: WHOLESALE_PRICE_LIST_INCLUDE } } as const;
+
+export function toWholesaleCustomerProfile(customer: WholesaleCustomerWithPriceList): WholesaleCustomerProfile {
   return {
     id: customer.id,
     email: customer.email,
@@ -50,6 +59,7 @@ export function toWholesaleCustomerProfile(customer: WholesaleCustomer): Wholesa
     reference: customer.reference,
     allowDeferredPayment: customer.allowDeferredPayment,
     extraDiscountPercentage: Number(customer.extraDiscountPercentage),
+    priceList: toPriceListTerms(customer.priceList),
   };
 }
 
@@ -91,7 +101,7 @@ export async function identifyWholesaleCustomer(payload: unknown, request: { ip:
 
   const { email } = parsed.data;
   const cuit = parsed.data.cuit ? normalizeCuit(parsed.data.cuit) : "";
-  const customers = await prisma.wholesaleCustomer.findMany({ where: { email }, orderBy: { createdAt: "asc" } });
+  const customers = await prisma.wholesaleCustomer.findMany({ where: { email }, orderBy: { createdAt: "asc" }, include: WHOLESALE_CUSTOMER_PROFILE_INCLUDE });
 
   if (customers.length === 0) {
     return { status: "new" };

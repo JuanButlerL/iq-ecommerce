@@ -414,32 +414,32 @@ model Testimonial {
 }
 
 model HomeSlide {
-  id             String    @id @default(uuid()) @db.Uuid
+  id             String       @id @default(uuid()) @db.Uuid
   eyebrow        String?
   title          String
-  mobileTitle    String?   @map("mobile_title")
+  mobileTitle    String?      @map("mobile_title")
   subtitle       String?
-  badges         String[]  @default([])
-  ctaLabel       String?   @map("cta_label")
-  ctaUrl         String?   @map("cta_url")
-  imageUrl       String    @map("image_url")
-  mobileImageUrl String?   @map("mobile_image_url")
-  imageAlt       String?   @map("image_alt")
+  badges         String[]     @default([])
+  ctaLabel       String?      @map("cta_label")
+  ctaUrl         String?      @map("cta_url")
+  imageUrl       String       @map("image_url")
+  mobileImageUrl String?      @map("mobile_image_url")
+  imageAlt       String?      @map("image_alt")
   // Soft wash over the photo behind the text; some artworks look better without it.
-  imageOverlay   Boolean   @default(true) @map("image_overlay")
+  imageOverlay   Boolean      @default(true) @map("image_overlay")
   // Banner: la imagen se muestra completa (el diseño ya trae los textos) y el botón va encima.
-  fitImage       Boolean   @default(false) @map("fit_image")
+  fitImage       Boolean      @default(false) @map("fit_image")
   // Botón del banner: texto, link, colores, forma, posición y tamaño (escritorio y celular).
-  overlayButton  Json?     @map("overlay_button")
-  active         Boolean   @default(true)
+  overlayButton  Json?        @map("overlay_button")
+  active         Boolean      @default(true)
   // Optional publishing window; the home only shows the slide between these moments.
-  startsAt       DateTime? @map("starts_at")
-  endsAt         DateTime? @map("ends_at")
-  sortOrder      Int       @default(0) @map("sort_order")
+  startsAt       DateTime?    @map("starts_at")
+  endsAt         DateTime?    @map("ends_at")
+  sortOrder      Int          @default(0) @map("sort_order")
   // Home de la tienda (RETAIL) o carrusel de la portada de /mayoristas (WHOLESALE). Mismo admin para los dos.
   channel        SalesChannel @default(RETAIL)
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
 
   @@index([active, sortOrder], map: "home_slides_active_sort_idx")
   @@index([channel, active, sortOrder], map: "home_slides_channel_active_sort_idx")
@@ -492,36 +492,40 @@ model WholesaleLead {
 
 // Maestro de clientes mayoristas: un registro por CUIT. Un mismo email puede tener varios CUIT.
 model WholesaleCustomer {
-  id                      String           @id @default(uuid()) @db.Uuid
+  id                      String              @id @default(uuid()) @db.Uuid
   email                   String
   phone                   String
-  contactName             String           @map("contact_name")
-  businessName            String?          @map("business_name")
-  legalName               String?          @map("legal_name")
-  businessType            String?          @map("business_type")
-  cuit                    String           @unique
-  taxCondition            TaxCondition?    @map("tax_condition")
+  contactName             String              @map("contact_name")
+  businessName            String?             @map("business_name")
+  legalName               String?             @map("legal_name")
+  businessType            String?             @map("business_type")
+  cuit                    String              @unique
+  taxCondition            TaxCondition?       @map("tax_condition")
   street                  String
   floor                   String?
   city                    String
   province                String
-  postalCode              String           @map("postal_code")
+  postalCode              String              @map("postal_code")
   reference               String?
-  allowDeferredPayment    Boolean          @default(false) @map("allow_deferred_payment")
-  extraDiscountPercentage Decimal          @default(0) @map("extra_discount_percentage") @db.Decimal(5, 2)
-  active                  Boolean          @default(true)
-  adminNotes              String?          @map("admin_notes") @db.Text
+  allowDeferredPayment    Boolean             @default(false) @map("allow_deferred_payment")
+  extraDiscountPercentage Decimal             @default(0) @map("extra_discount_percentage") @db.Decimal(5, 2)
+  active                  Boolean             @default(true)
+  adminNotes              String?             @map("admin_notes") @db.Text
   // Logística fija para este cliente. Vacío = la decide la tabla de códigos postales.
-  preferredCarrier        ShippingCarrier? @map("preferred_carrier")
+  preferredCarrier        ShippingCarrier?    @map("preferred_carrier")
   // Precio de envío fijo para este cliente (entregas grandes con costo propio). Vacío = el que calcule la web.
-  shippingPriceArs        Int?             @map("shipping_price_ars")
-  leadId                  String?          @map("lead_id") @db.Uuid
-  createdAt               DateTime         @default(now()) @map("created_at")
-  updatedAt               DateTime         @updatedAt @map("updated_at")
-  lead                    WholesaleLead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  shippingPriceArs        Int?                @map("shipping_price_ars")
+  // Lista de precios del cliente (ej. Distribuidor). Vacío = precio de cada producto y mínimo de Condiciones.
+  priceListId             String?             @map("price_list_id") @db.Uuid
+  leadId                  String?             @map("lead_id") @db.Uuid
+  createdAt               DateTime            @default(now()) @map("created_at")
+  updatedAt               DateTime            @updatedAt @map("updated_at")
+  lead                    WholesaleLead?      @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  priceList               WholesalePriceList? @relation(fields: [priceListId], references: [id], onDelete: SetNull)
   orders                  Order[]
 
   @@index([email], map: "wholesale_customers_email_idx")
+  @@index([priceListId], map: "wholesale_customers_price_list_idx")
   @@index([createdAt], map: "wholesale_customers_created_idx")
   @@map("wholesale_customers")
 }
@@ -562,6 +566,7 @@ model WholesaleProduct {
   updatedAt       DateTime                    @updatedAt @map("updated_at")
   product         Product?                    @relation(fields: [productId], references: [id], onDelete: SetNull)
   components      WholesaleProductComponent[]
+  listPrices      WholesalePriceListItem[]
   orderItems      OrderItem[]
 
   @@index([active, sortOrder], map: "wholesale_products_active_sort_idx")
@@ -583,6 +588,36 @@ model WholesaleProductComponent {
   @@unique([wholesaleProductId, productId], map: "wholesale_product_components_product_key")
   @@index([productId], map: "wholesale_product_components_retail_idx")
   @@map("wholesale_product_components")
+}
+
+// Lista de precios mayorista (ej. Distribuidor, Cadena). Se asigna a mano a cada CUIT desde el admin.
+// Un cliente sin lista paga el precio cargado en cada producto (la lista "Comercio" de siempre).
+model WholesalePriceList {
+  id          String                   @id @default(uuid()) @db.Uuid
+  name        String                   @unique
+  // Mínimo de displays por pedido para esta lista. Vacío = el de Condiciones.
+  minDisplays Int?                     @map("min_displays")
+  sortOrder   Int                      @default(0) @map("sort_order")
+  createdAt   DateTime                 @default(now()) @map("created_at")
+  updatedAt   DateTime                 @updatedAt @map("updated_at")
+  prices      WholesalePriceListItem[]
+  customers   WholesaleCustomer[]
+
+  @@map("wholesale_price_lists")
+}
+
+// Precio de un producto mayorista en una lista. Sin fila = el precio del producto.
+model WholesalePriceListItem {
+  id                 String             @id @default(uuid()) @db.Uuid
+  priceListId        String             @map("price_list_id") @db.Uuid
+  wholesaleProductId String             @map("wholesale_product_id") @db.Uuid
+  priceArs           Int                @map("price_ars")
+  priceList          WholesalePriceList @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  wholesaleProduct   WholesaleProduct   @relation(fields: [wholesaleProductId], references: [id], onDelete: Cascade)
+
+  @@unique([priceListId, wholesaleProductId], map: "wholesale_price_list_items_product_key")
+  @@index([wholesaleProductId], map: "wholesale_price_list_items_product_idx")
+  @@map("wholesale_price_list_items")
 }
 
 enum WholesaleProductKind {
@@ -1007,11 +1042,13 @@ model Order {
   customerBusinessName            String?                @map("customer_business_name")
   customerTaxCondition            TaxCondition?          @map("customer_tax_condition")
   extraDiscountPercentage         Decimal?               @map("extra_discount_percentage") @db.Decimal(5, 2)
+  // Lista de precios mayorista con la que se cobró el pedido. Vacío = precio Comercio (o pedido minorista).
+  wholesalePriceListName          String?                @map("wholesale_price_list_name")
   extraDiscountArs                Int                    @default(0) @map("extra_discount_ars")
   deliveryAddressChanged          Boolean                @default(false) @map("delivery_address_changed")
   // Mayoristas: datos del mail de confirmación, que sale recién con el pago o el comprobante.
-  wholesaleEmailPayload       Json?     @map("wholesale_email_payload")
-  customerConfirmationSentAt  DateTime? @map("customer_confirmation_sent_at")
+  wholesaleEmailPayload           Json?                  @map("wholesale_email_payload")
+  customerConfirmationSentAt      DateTime?              @map("customer_confirmation_sent_at")
   wholesaleCustomer               WholesaleCustomer?     @relation(fields: [wholesaleCustomerId], references: [id], onDelete: SetNull)
   referralCredit                  ReferralCredit?
   referralCreditUses              ReferralCreditUse[]

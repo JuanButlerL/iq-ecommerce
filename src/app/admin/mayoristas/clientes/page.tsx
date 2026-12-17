@@ -107,6 +107,9 @@ export default async function AdminWholesaleCustomersPage({ searchParams }: { se
                         ) : (
                           <span className="rounded-full bg-[#fff6f7] px-2.5 py-0.5 text-[11px] font-bold text-brand-ink/60">Pago anticipado</span>
                         )}
+                        {customer.priceList ? (
+                          <span className="rounded-full bg-brand-yellow/50 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-ink">Lista {customer.priceList.name}</span>
+                        ) : null}
                         {discount > 0 ? <span className="rounded-full bg-brand-cyan/40 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-ink">-{discount}% extra</span> : null}
                       </div>
                     </td>
