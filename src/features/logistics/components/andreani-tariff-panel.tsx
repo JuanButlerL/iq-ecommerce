@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -40,7 +40,12 @@ function displaysLabel(displays: number) {
 
 export function AndreaniTariffPanel({ context, title }: Props) {
   const [deliveryType, setDeliveryType] = useState<DeliveryType>("HOME");
-  const [declared, setDeclared] = useState<number>(context.declaredPerDisplayArs);
+  // El valor declarado se recuerda en este navegador (por canal) y se puede cambiar; vacío = el sugerido.
+  const storageKey = `iq-tarifario-declarado-${context.channel}`;
+  const [declaredText, setDeclaredText] = useState<string>(String(context.declaredPerDisplayArs));
+  const [ready, setReady] = useState(false);
+  const requestId = useRef(0);
+  const declared = Math.max(0, Math.round(Number(declaredText) || 0)) || context.declaredPerDisplayArs;
   const [table, setTable] = useState<TariffTable | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,31 +60,45 @@ export function AndreaniTariffPanel({ context, title }: Props) {
   const load = useCallback(
     async (refresh: boolean) => {
       if (!context.configured) return;
+      // Si se cambia algo mientras consulta, solo vale la última consulta.
+      const id = ++requestId.current;
       setLoading(true);
       setError(null);
       try {
-        setTable(await callTariff({ channel: context.channel, deliveryType, declaredPerDisplayArs: declared || 0, refresh }));
+        const result = await callTariff({ channel: context.channel, deliveryType, declaredPerDisplayArs: declared, refresh });
+        if (id === requestId.current) setTable(result);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "No se pudo consultar Andreani.");
+        if (id === requestId.current) setError(err instanceof Error ? err.message : "No se pudo consultar Andreani.");
       } finally {
-        setLoading(false);
+        if (id === requestId.current) setLoading(false);
       }
     },
     [context.channel, context.configured, deliveryType, declared],
   );
 
-  // Se carga solo al entrar y al cambiar domicilio / sucursal (el servidor guarda el resultado una hora).
   useEffect(() => {
-    void load(false);
+    const saved = window.localStorage.getItem(storageKey);
+    if (saved && Number(saved) > 0) setDeclaredText(saved);
+    setReady(true);
+  }, [storageKey]);
+
+  // Se carga sola al entrar y cada vez que cambia domicilio / sucursal o el valor declarado (con una pausa mientras se
+  // escribe). El servidor guarda cada combinación una hora.
+  useEffect(() => {
+    if (!ready) return;
+    if (declared === context.declaredPerDisplayArs) window.localStorage.removeItem(storageKey);
+    else window.localStorage.setItem(storageKey, String(declared));
+    const timer = window.setTimeout(() => void load(false), 700);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deliveryType]);
+  }, [ready, deliveryType, declared]);
 
   async function lookupPostal() {
     setPostalLoading(true);
     setPostalError(null);
     setPostal(null);
     try {
-      setPostal(await callTariff({ channel: context.channel, deliveryType, declaredPerDisplayArs: declared || 0, postalCode }));
+      setPostal(await callTariff({ channel: context.channel, deliveryType, declaredPerDisplayArs: declared, postalCode }));
     } catch (err) {
       setPostalError(err instanceof Error ? err.message : "No se pudo consultar Andreani.");
     } finally {
@@ -159,12 +178,12 @@ export function AndreaniTariffPanel({ context, title }: Props) {
             <label className="text-xs font-bold text-brand-ink/60">
               Valor declarado por display
               <Input
-                type="number"
-                min={0}
-                value={declared}
-                onChange={(event) => setDeclared(Math.max(0, Number(event.target.value) || 0))}
+                inputMode="numeric"
+                value={declaredText}
+                onChange={(event) => setDeclaredText(event.target.value.replace(/\D/g, "").slice(0, 8))}
                 className="mt-1 w-40"
               />
+              <span className="mt-1 block font-normal text-brand-ink/45">Sugerido: {formatArs(context.declaredPerDisplayArs)}</span>
             </label>
             <Button size="sm" onClick={() => load(true)} disabled={loading}>
               {loading ? "Consultando Andreani…" : "Actualizar"}

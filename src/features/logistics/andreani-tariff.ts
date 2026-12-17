@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/errors/app-error";
 import { boxesForDisplays, DISPLAY_WEIGHT_GRAMS } from "@/features/logistics/package";
 import { getDefaultWarehouse, getShippingSettings } from "@/features/logistics/settings";
+import { displaysPerUnit } from "@/features/wholesale/bundles";
 import { parseAndreaniTariff, requestAndreaniTariff, type AndreaniTariff } from "@/lib/integrations/logistics/andreani";
 import { getAndreaniConfig } from "@/lib/integrations/logistics/config";
 import { CarrierError } from "@/lib/integrations/logistics/types";
@@ -114,8 +115,12 @@ function median(values: number[]) {
 // Valor declarado por display sugerido: el precio típico de un display en ese canal (el checkout declara el subtotal).
 export async function defaultDeclaredPerDisplay(channel: SalesChannel) {
   if (channel === "WHOLESALE") {
-    const products = await prisma.wholesaleProduct.findMany({ where: { active: true }, select: { priceArs: true, boxDisplays: true } });
-    return median(products.map((product) => product.priceArs / Math.max(1, product.boxDisplays)));
+    // Precio de una unidad de venta dividido los displays que trae (composición fija o caja a elección), igual que el checkout.
+    const products = await prisma.wholesaleProduct.findMany({
+      where: { active: true },
+      select: { priceArs: true, kind: true, boxDisplays: true, components: { select: { quantity: true } } },
+    });
+    return median(products.map((product) => product.priceArs / Math.max(1, displaysPerUnit(product))));
   }
   const products = await prisma.product.findMany({ where: { active: true }, select: { priceArs: true, weightGrams: true } });
   return median(
