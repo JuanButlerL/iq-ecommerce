@@ -76,6 +76,7 @@ export function toWholesaleSaleProduct(product: PublicWholesaleProduct): Wholesa
     boxDisplays: product.boxDisplays,
     displays: product.displays,
     components: product.components,
+    firstPurchaseOnly: product.firstPurchaseOnly,
   };
 }
 

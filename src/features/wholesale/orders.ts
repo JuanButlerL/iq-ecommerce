@@ -48,6 +48,30 @@ export function isPaymentMethodEnabled(method: WholesalePaymentMethod, settings:
   return true;
 }
 
+// El pedido de prueba es solo para quien nunca nos compró: ni pedidos mayoristas con ese CUIT o cliente, ni pedidos
+// (mayoristas o de la tienda) con ese mail o teléfono. Los cancelados y vencidos no cuentan.
+async function assertFirstPurchase(input: { customerId: string | null; cuit: string; email: string; phone: string }) {
+  const phoneDigits = input.phone.replace(/\D/g, "").slice(-8);
+  const previous = await prisma.order.count({
+    where: {
+      orderStatus: { notIn: [OrderStatus.CANCELLED, OrderStatus.EXPIRED] },
+      OR: [
+        ...(input.customerId ? [{ wholesaleCustomerId: input.customerId }] : []),
+        { wholesaleCustomer: { cuit: input.cuit } },
+        { customerEmail: { equals: input.email, mode: "insensitive" as const } },
+        ...(phoneDigits.length === 8 ? [{ customerPhone: { endsWith: phoneDigits } }] : []),
+      ],
+    },
+  });
+  if (previous > 0) {
+    throw new AppError(
+      "El pedido de prueba es para quienes todavía no nos conocen, y vemos que ya nos compraste. ¡Gracias por volver! Elegí un bulto o escribinos por WhatsApp.",
+      400,
+      true,
+    );
+  }
+}
+
 function splitName(fullName: string) {
   const [firstName, ...rest] = fullName.trim().split(/\s+/);
   return { firstName: firstName ?? fullName, lastName: rest.join(" ") };
@@ -123,11 +147,21 @@ export async function createWholesaleOrder(payload: unknown) {
   });
   const displays = lines.reduce((sum, line) => sum + line.displays, 0);
 
-  if (displays < settings.minDisplays) {
+  // Pedido de prueba (productos "solo primera compra" de la versión nueva): va solo, una unidad, y reemplaza al mínimo.
+  const trialLines = lines.filter((line) => line.product.firstPurchaseOnly);
+  if (trialLines.length > 0) {
+    if (lines.length > 1 || trialLines[0]!.quantity !== 1) {
+      throw new AppError(`${trialLines[0]!.product.name} es para tu primera compra: va solo y es una unidad. Sacá lo demás del pedido o elegí otra opción.`, 400, true);
+    }
+  } else if (displays < settings.minDisplays) {
     throw new AppError(`El pedido mínimo es de ${settings.minDisplays} displays (podés combinar productos).`, 400, true);
   }
 
   const { customer, isNewCustomer, createData } = await resolveCustomer(input);
+
+  if (trialLines.length > 0) {
+    await assertFirstPurchase({ customerId: isNewCustomer ? null : customer.id, cuit: customer.cuit, email: customer.email, phone: input.delivery.phone });
+  }
   const isBranchSelection = input.shipping?.deliveryType === "BRANCH";
   // Retirar en una sucursal no es "otra dirección" del cliente.
   const deliveryAddressChanged = !isNewCustomer && !isBranchSelection && !isSameDeliveryAddress(customer, input.delivery);

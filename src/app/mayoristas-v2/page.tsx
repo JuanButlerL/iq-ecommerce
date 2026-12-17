@@ -13,6 +13,8 @@ import { hasWholesaleV2Access, isWholesaleV2Enabled } from "@/features/wholesale
 import { WholesaleV2BultoCalculator } from "@/features/wholesale-v2/components/bulto-calculator";
 import { WholesaleV2ProductCards } from "@/features/wholesale-v2/components/product-cards";
 import { WholesaleV2ShippingQuote } from "@/features/wholesale-v2/components/shipping-quote";
+import { WholesaleV2StepLadder, type V2StepProduct } from "@/features/wholesale-v2/components/step-ladder";
+import { parseShippingTiers } from "@/features/wholesale-v2/shipping-tiers";
 import { WholesaleV2PasswordGate } from "@/features/wholesale-v2/password-gate";
 import { buildWholesaleTiers } from "@/features/wholesale-v2/tiers";
 import { cn } from "@/lib/utils/cn";
@@ -90,7 +92,22 @@ export default async function WholesaleV2Page() {
     ...toWholesaleSaleProduct(product),
     theme: buildWholesaleProductTheme(product.product),
   }));
-  const tiers = buildWholesaleTiers(products, wholesaleSettings.minDisplays);
+  // Escalera "Optimizá tu compra": los productos con número de paso. El resto va en "Otras opciones".
+  const steps: V2StepProduct[] = wholesaleProducts
+    .filter((product) => product.stepNumber != null && product.kind === "FIXED")
+    .sort((a, b) => a.stepNumber! - b.stepNumber! || a.sortOrder - b.sortOrder)
+    .map((product) => ({
+      ...products.find((entry) => entry.id === product.id)!,
+      stepNumber: product.stepNumber!,
+      stepName: product.stepName,
+      stepHeadline: product.stepHeadline,
+      firstPurchaseOnly: product.firstPurchaseOnly,
+      shippingTiers: parseShippingTiers(product.shippingTiers),
+    }));
+  const stepIds = new Set(steps.map((step) => step.id));
+  const otherProducts = products.filter((product) => !stepIds.has(product.id));
+  const trialIds = products.filter((product) => product.firstPurchaseOnly).map((product) => product.id);
+  const tiers = buildWholesaleTiers(products.filter((product) => !product.firstPurchaseOnly), wholesaleSettings.minDisplays);
   const bultoDisplays = tiers?.bultoDisplays ?? wholesaleSettings.minDisplays;
   const unitsPerDisplay = tiers?.unitsPerDisplay ?? 12;
   const mayorista = tiers?.tiers.find((tier) => tier.key === "mayorista");
@@ -200,13 +217,30 @@ export default async function WholesaleV2Page() {
           </div>
         </div>
 
-        {products.length > 0 ? (
-          <WholesaleV2ProductCards products={products} bultoDisplays={bultoDisplays} />
+        {steps.length > 0 ? (
+          <>
+            <div className="mb-6 max-w-2xl">
+              <h3 className="font-display text-[26px] leading-tight md:text-[32px]">Optimizá tu compra</h3>
+              <p className="mt-2 text-brand-ink/65">
+                Empezá con poco y, a medida que tus clientes las eligen, cada barrita te sale menos. Mientras más avanzás, mejor precio por unidad.
+              </p>
+            </div>
+            <WholesaleV2StepLadder steps={steps} />
+            {otherProducts.length > 0 ? (
+              <div className="mt-12">
+                <h3 className="mb-5 font-display text-[22px] md:text-[26px]">Otras opciones</h3>
+                <WholesaleV2ProductCards products={otherProducts} bultoDisplays={bultoDisplays} trialIds={trialIds} />
+              </div>
+            ) : null}
+          </>
+        ) : products.length > 0 ? (
+          <WholesaleV2ProductCards products={products} bultoDisplays={bultoDisplays} trialIds={trialIds} />
         ) : (
           <p className="rounded-2xl bg-[#FFF0F2] p-6 text-center">Estamos actualizando los productos. Escribinos por WhatsApp y te pasamos la lista.</p>
         )}
 
-        <div className="mt-8 grid gap-6 md:grid-cols-2">
+        {/* Con la escalera cargada, el pack de prueba y los escalones ya están en los pasos. */}
+        <div className={cn("mt-8 grid gap-6 md:grid-cols-2", steps.length > 0 && "hidden")}>
           <Box>
             <h3 className="mt-2.5 font-display text-[22px]">Pack de prueba</h3>
             <p className="mt-1 text-[15px] text-brand-ink/60">

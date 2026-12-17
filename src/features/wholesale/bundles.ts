@@ -249,6 +249,8 @@ export type WholesaleSaleProduct = {
   displays: number;
   // FIXED: la composición. CUSTOM: los sabores que se pueden elegir (quantity 0).
   components: WholesaleComponent[];
+  // Pedido de prueba de la versión nueva: va solo y no exige el mínimo. Opcional: los productos de siempre no lo traen.
+  firstPurchaseOnly?: boolean;
 };
 
 export type WholesaleCartLine<P extends WholesaleSaleProduct = WholesaleSaleProduct> = {

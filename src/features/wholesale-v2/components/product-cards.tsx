@@ -22,8 +22,10 @@ function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-function AddToCart({ product }: { product: V2Product }) {
+function AddToCart({ product, trialIds }: { product: V2Product; trialIds: string[] }) {
   const { items } = useHydratedWholesaleCart();
+  // Con el pedido de prueba en el carrito no se suma nada más: va solo.
+  const blocked = items.some((item) => trialIds.includes(item.productId));
   const setQuantity = useWholesaleCartStore((state) => state.setQuantity);
   const quantity = items.find((item) => item.key === product.id)?.quantity ?? 0;
   const [added, setAdded] = useState(false);
@@ -32,6 +34,14 @@ function AddToCart({ product }: { product: V2Product }) {
     setQuantity(product.id, quantity + 1);
     trackWholesaleAddToCart({ productId: product.id, productName: product.name, priceArs: product.priceArs, quantity: 1 });
   };
+
+  if (quantity === 0 && blocked) {
+    return (
+      <p className="flex min-h-12 items-center justify-center rounded-2xl bg-brand-ink/5 px-3 py-2 text-center text-xs font-bold text-brand-ink/55">
+        Ya tenés el pedido de prueba en el carrito: va solo.
+      </p>
+    );
+  }
 
   if (quantity === 0) {
     return (
@@ -74,7 +84,7 @@ function AddToCart({ product }: { product: V2Product }) {
   );
 }
 
-function ProductCard({ product, bultoDisplays }: { product: V2Product; bultoDisplays: number }) {
+function ProductCard({ product, bultoDisplays, trialIds }: { product: V2Product; bultoDisplays: number; trialIds: string[] }) {
   const theme = product.theme ?? getWholesaleProductTheme(product.name);
   const texts = resolveWholesaleTexts(product);
   const displays = Math.max(1, product.displays);
@@ -141,7 +151,7 @@ function ProductCard({ product, bultoDisplays }: { product: V2Product; bultoDisp
               {texts.buttonLabel}
             </Link>
           ) : (
-            <AddToCart product={product} />
+            <AddToCart product={product} trialIds={trialIds} />
           )}
           {product.kind === "CUSTOM" ? null : (
             <Link
@@ -157,11 +167,19 @@ function ProductCard({ product, bultoDisplays }: { product: V2Product; bultoDisp
   );
 }
 
-export function WholesaleV2ProductCards({ products, bultoDisplays }: { products: V2Product[]; bultoDisplays: number }) {
+export function WholesaleV2ProductCards({
+  products,
+  bultoDisplays,
+  trialIds = [],
+}: {
+  products: V2Product[];
+  bultoDisplays: number;
+  trialIds?: string[];
+}) {
   return (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {products.map((product) => (
-        <ProductCard key={product.id} product={product} bultoDisplays={bultoDisplays} />
+        <ProductCard key={product.id} product={product} bultoDisplays={bultoDisplays} trialIds={trialIds} />
       ))}
     </div>
   );

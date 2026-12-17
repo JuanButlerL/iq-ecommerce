@@ -558,6 +558,16 @@ model WholesaleProduct {
   heightCm        Int?                        @map("height_cm")
   // Producto de la tienda principal: foto y colores de la tarjeta. Se completa solo con el primero de la composición.
   productId       String?                     @map("product_id") @db.Uuid
+  // Versión nueva de la web mayorista (/mayoristas-v2). v2Only: no se muestra en /mayoristas (sí se puede comprar).
+  v2Only          Boolean                     @default(false) @map("v2_only")
+  // Escalera "Optimizá tu compra": número de paso (vacío = no es un paso), nombre corto ("Probá") y título.
+  stepNumber      Int?                        @map("step_number")
+  stepName        String                      @default("") @map("step_name")
+  stepHeadline    String                      @default("") @map("step_headline")
+  // Solo para la primera compra del comercio (una vez por CUIT, mail o teléfono) y sin mezclar con otros productos.
+  firstPurchaseOnly Boolean                   @default(false) @map("first_purchase_only")
+  // Descuento de envío según cuántas unidades de este producto lleva el pedido: [{ fromUnits, discountPercentage }].
+  shippingTiers   Json                        @default("[]") @map("shipping_tiers")
   createdAt       DateTime                    @default(now()) @map("created_at")
   updatedAt       DateTime                    @updatedAt @map("updated_at")
   product         Product?                    @relation(fields: [productId], references: [id], onDelete: SetNull)

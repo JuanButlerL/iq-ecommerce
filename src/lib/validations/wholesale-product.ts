@@ -23,6 +23,31 @@ export const wholesaleProductSchema = z
     active: z.boolean(),
     soldOut: z.boolean(),
     highlighted: z.boolean().default(false),
+    // Versión nueva (/mayoristas-v2). Opcionales: si una llamada no los manda, quedan como están en la base.
+    v2Only: z.boolean().optional(),
+    stepNumber: z
+      .number({ invalid_type_error: "Paso: tiene que ser un número." })
+      .int("Paso: sin decimales.")
+      .min(1, "Paso: de 1 en adelante.")
+      .max(20, "Paso: hasta 20.")
+      .nullable()
+      .optional(),
+    stepName: z.string().trim().max(40, "Nombre del paso: máximo 40 caracteres.").optional(),
+    stepHeadline: z.string().trim().max(120, "Título del paso: máximo 120 caracteres.").optional(),
+    firstPurchaseOnly: z.boolean().optional(),
+    shippingTiers: z
+      .array(
+        z.object({
+          fromUnits: z.number().int().min(1, "Envío: la cantidad arranca en 1.").max(1000),
+          discountPercentage: z.number().int().min(0).max(100, "Envío: el descuento va de 0 a 100%."),
+        }),
+      )
+      .max(10)
+      .optional()
+      // Ordenado por cantidad y sin cantidades repetidas (gana la última cargada).
+      .transform((tiers) =>
+        tiers === undefined ? undefined : [...new Map(tiers.map((tier) => [tier.fromUnits, tier])).values()].sort((a, b) => a.fromUnits - b.fromUnits),
+      ),
     kind: z.enum(["FIXED", "CUSTOM"]),
     boxDisplays: z
       .number({ invalid_type_error: "Displays por caja: tiene que ser un número." })

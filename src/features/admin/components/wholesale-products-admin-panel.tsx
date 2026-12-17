@@ -18,6 +18,7 @@ import {
   shortProductName,
   type WholesaleKind,
 } from "@/features/wholesale/bundles";
+import { describeShippingTiers, type ShippingTier } from "@/features/wholesale-v2/shipping-tiers";
 import { cn } from "@/lib/utils/cn";
 import { formatArs } from "@/lib/utils/currency";
 
@@ -40,6 +41,13 @@ type WholesaleProductItem = {
   kind: WholesaleKind;
   boxDisplays: number;
   components: { productId: string; quantity: number }[];
+  // Versión nueva (/mayoristas-v2).
+  v2Only: boolean;
+  stepNumber: number | null;
+  stepName: string;
+  stepHeadline: string;
+  firstPurchaseOnly: boolean;
+  shippingTiers: ShippingTier[];
 };
 
 type RetailProduct = { id: string; name: string; priceArs: number };
@@ -125,6 +133,8 @@ function ProductRow({
     priceArs: String(product.priceArs),
     unitsPerDisplay: String(product.unitsPerDisplay),
     boxDisplays: String(product.boxDisplays),
+    stepNumber: product.stepNumber == null ? "" : String(product.stepNumber),
+    shippingTiers: product.shippingTiers.map((tier) => ({ fromUnits: String(tier.fromUnits), discountPercentage: String(tier.discountPercentage) })),
   });
   // Cantidad por producto de la tienda (composición fija) y sabores habilitados (caja a elección).
   const [quantities, setQuantities] = useState<Record<string, number>>(() =>
@@ -150,6 +160,20 @@ function ProductRow({
   // Lo que se ve en la web si el campo queda vacío: se muestra como ejemplo dentro de cada campo.
   const autoTexts = defaultWholesaleTexts({ kind: values.kind, boxDisplays, priceArs: price, unitsPerDisplay: units || 1, components });
   const isSingle = values.kind === "FIXED" && displays === 1;
+
+  const cleanTiers = values.shippingTiers
+    .map((tier) => ({ fromUnits: Math.round(Number(tier.fromUnits)), discountPercentage: Math.round(Number(tier.discountPercentage)) }))
+    .filter((tier) => tier.fromUnits >= 1 && Number.isFinite(tier.discountPercentage));
+  const unitWord = values.kind === "FIXED" && displays === 1 ? { one: "display", many: "displays" } : { one: "unidad", many: "unidades" };
+  const shippingPreview = describeShippingTiers(
+    [...cleanTiers].sort((a, b) => a.fromUnits - b.fromUnits),
+    displays >= 10 && displays < 100 ? { one: "bulto", many: "bultos" } : unitWord,
+  );
+
+  function setTier(index: number, key: "fromUnits" | "discountPercentage", value: string) {
+    setValues((current) => ({ ...current, shippingTiers: current.shippingTiers.map((tier, i) => (i === index ? { ...tier, [key]: value } : tier)) }));
+    setSaved(false);
+  }
 
   function set<K extends keyof typeof values>(key: K, value: (typeof values)[K]) {
     setValues((current) => ({ ...current, [key]: value }));
@@ -190,6 +214,12 @@ function ProductRow({
           kind: values.kind,
           boxDisplays: Math.round(boxDisplays),
           components: components.map(({ productId, quantity }) => ({ productId, quantity })),
+          v2Only: values.v2Only,
+          stepNumber: values.stepNumber.trim() === "" ? null : Math.round(Number(values.stepNumber)),
+          stepName: values.stepName,
+          stepHeadline: values.stepHeadline,
+          firstPurchaseOnly: values.firstPurchaseOnly,
+          shippingTiers: cleanTiers,
         }),
       });
       if (failure) {
@@ -223,6 +253,13 @@ function ProductRow({
           <span className="rounded-full bg-brand-pink/10 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-pink">{savedUnitLabel}</span>
           {!product.active ? <span className="rounded-full bg-brand-ink/10 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-ink/60">Oculto</span> : null}
           {product.soldOut ? <span className="rounded-full bg-brand-pink/15 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-pink">Sin stock</span> : null}
+          {product.v2Only ? <span className="rounded-full bg-brand-cyan/30 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-ink">Solo versión nueva</span> : null}
+          {product.stepNumber != null ? (
+            <span className="rounded-full bg-brand-cyan/30 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-ink">
+              Paso {product.stepNumber}
+              {product.stepName ? ` · ${product.stepName}` : ""}
+            </span>
+          ) : null}
           {product.highlighted ? <span className="rounded-full bg-brand-pink px-2.5 py-0.5 text-[11px] font-extrabold text-white">Más elegido</span> : null}
         </div>
         <div className="flex items-center gap-1">
@@ -380,6 +417,97 @@ function ProductRow({
         </div>
       </div>
 
+      <div className="rounded-2xl border border-brand-cyan/40 bg-[#EEF9FE] p-4">
+        <p className="text-sm font-extrabold text-brand-ink">Versión nueva de la web mayorista (/mayoristas-v2)</p>
+        <p className="mt-0.5 text-xs text-brand-ink/55">
+          Solo se usa en la versión nueva, que está en revisión. Los pasos arman la escalera “Optimizá tu compra”; el envío de cada paso se configura acá.
+        </p>
+        <div className="mt-3 space-y-2">
+          <Checkbox
+            label="Solo en la versión nueva (no aparece en /mayoristas, pero se puede comprar desde la versión nueva)"
+            checked={values.v2Only}
+            onChange={(event) => set("v2Only", event.target.checked)}
+          />
+          <Checkbox
+            label="Solo primera compra: cada comercio (CUIT, mail o teléfono) lo compra una vez y sin mezclarlo con otros productos"
+            checked={values.firstPurchaseOnly}
+            onChange={(event) => set("firstPurchaseOnly", event.target.checked)}
+          />
+        </div>
+        <div className="mt-3 grid gap-4 md:grid-cols-[110px_1fr_2fr]">
+          <label className="grid gap-1.5 text-sm font-bold text-brand-ink">
+            N° de paso
+            <Input type="number" inputMode="numeric" min={1} max={20} placeholder="—" value={values.stepNumber} onChange={(event) => set("stepNumber", event.target.value)} />
+          </label>
+          <TextOverride label="Nombre del paso" value={values.stepName} placeholder="Probá" onChange={(stepName) => set("stepName", stepName)} />
+          <TextOverride
+            label="Título del paso"
+            value={values.stepHeadline}
+            placeholder="Que tus clientes las prueben"
+            onChange={(stepHeadline) => set("stepHeadline", stepHeadline)}
+          />
+        </div>
+        <p className="mt-1 text-xs text-brand-ink/50">Sin número de paso, el producto va en “Otras opciones”, debajo de la escalera.</p>
+        <div className="mt-4">
+          <p className="text-sm font-bold text-brand-ink">Envío de este producto</p>
+          <p className="text-xs text-brand-ink/55">
+            Descuento de envío según cuántas unidades de este producto lleva el pedido. Sin filas = envío a cargo del comercio. Ej. bulto: desde 2 → 50%, desde 3 → 100%.
+          </p>
+          <div className="mt-2 space-y-2">
+            {values.shippingTiers.map((tier, index) => (
+              <div key={index} className="flex flex-wrap items-center gap-2 text-sm text-brand-ink">
+                Desde
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  className="w-20"
+                  aria-label="Desde cuántas unidades"
+                  value={tier.fromUnits}
+                  onChange={(event) => setTier(index, "fromUnits", event.target.value)}
+                />
+                unidades →
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={100}
+                  className="w-20"
+                  aria-label="Descuento de envío en %"
+                  value={tier.discountPercentage}
+                  onChange={(event) => setTier(index, "discountPercentage", event.target.value)}
+                />
+                % de descuento
+                <button
+                  type="button"
+                  className="text-xs font-bold text-red-600 hover:underline"
+                  onClick={() => set("shippingTiers", values.shippingTiers.filter((_, i) => i !== index))}
+                >
+                  Quitar
+                </button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                set("shippingTiers", [
+                  ...values.shippingTiers,
+                  { fromUnits: String((Number(values.shippingTiers[values.shippingTiers.length - 1]?.fromUnits) || 0) + 1), discountPercentage: "100" },
+                ])
+              }
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              Agregar escalón de envío
+            </Button>
+          </div>
+          <p className="mt-2 text-xs text-brand-ink/60">
+            En la tarjeta se ve: <b>{shippingPreview.lines.join(" · ")}</b>
+          </p>
+        </div>
+      </div>
+
       <div className="rounded-2xl border border-brand-ink/10 bg-brand-cream/30 p-4">
         <p className="text-sm font-extrabold text-brand-ink">Textos de la tarjeta y la ficha</p>
         <p className="mt-0.5 text-xs text-brand-ink/55">
@@ -488,7 +616,7 @@ export function WholesaleProductsAdminPanel({ products, retailProducts, minDispl
       <div className={cn("space-y-4", busy && "pointer-events-none opacity-60")}>
         {products.map((product, index) => (
           <ProductRow
-            key={`${product.id}-${product.name}-${product.priceArs}-${product.active}-${product.soldOut}-${product.highlighted}-${product.kind}-${product.boxDisplays}-${product.components
+            key={`${product.id}-${product.name}-${product.priceArs}-${product.active}-${product.soldOut}-${product.highlighted}-${product.kind}-${product.boxDisplays}-${product.v2Only}-${product.stepNumber}-${product.firstPurchaseOnly}-${JSON.stringify(product.shippingTiers)}-${product.components
               .map((component) => `${component.productId}:${component.quantity}`)
               .join(",")}`}
             product={product}

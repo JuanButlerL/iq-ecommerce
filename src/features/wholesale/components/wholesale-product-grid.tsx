@@ -157,7 +157,9 @@ export function WholesaleOrderBar({ products, minDisplays }: { products: Wholesa
   const lines = resolveCartLines(items, products).filter((line) => !line.problem);
   const displays = lines.reduce((sum, line) => sum + line.displays, 0);
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotalArs, 0);
-  const missing = Math.max(0, minDisplays - displays);
+  // El pedido de prueba (solo primera compra) va solo y no tiene mínimo.
+  const isTrialOrder = lines.length === 1 && Boolean(lines[0]!.product.firstPurchaseOnly);
+  const missing = isTrialOrder ? 0 : Math.max(0, minDisplays - displays);
 
   if (displays === 0) {
     return null;
@@ -175,7 +177,7 @@ export function WholesaleOrderBar({ products, minDisplays }: { products: Wholesa
               {displays} display{displays === 1 ? "" : "s"} · {formatArs(subtotal)}
             </p>
             <p role="status" aria-live="polite" className={cn("text-xs", missing > 0 ? "font-bold text-brand-pink" : "text-brand-ink/55")}>
-              {missing > 0 ? (missing === 1 ? "Te falta 1 display para el mínimo" : `Te faltan ${missing} displays para el mínimo`) : "Llegaste al mínimo"}
+              {missing > 0 ? (missing === 1 ? "Te falta 1 display para el mínimo" : `Te faltan ${missing} displays para el mínimo`) : isTrialOrder ? "Pedido de prueba" : "Llegaste al mínimo"}
             </p>
           </div>
           <Link

@@ -1,4 +1,5 @@
 import { WholesaleProductsAdminPanel } from "@/features/admin/components/wholesale-products-admin-panel";
+import { parseShippingTiers } from "@/features/wholesale-v2/shipping-tiers";
 import { getAdminWholesaleProducts } from "@/features/wholesale/products";
 import { getWholesaleSettings } from "@/features/wholesale/settings";
 import { requireAdminSection } from "@/lib/auth/admin";
@@ -35,6 +36,12 @@ export default async function AdminWholesaleProductsPage() {
         kind: product.kind,
         boxDisplays: product.boxDisplays,
         components: product.components.map((component) => ({ productId: component.productId, quantity: component.quantity })),
+        v2Only: product.v2Only,
+        stepNumber: product.stepNumber,
+        stepName: product.stepName,
+        stepHeadline: product.stepHeadline,
+        firstPurchaseOnly: product.firstPurchaseOnly,
+        shippingTiers: parseShippingTiers(product.shippingTiers),
       }))}
     />
   );

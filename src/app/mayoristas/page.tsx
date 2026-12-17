@@ -79,7 +79,7 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
   const [content, settings, wholesaleProducts, wholesaleSettings, homeSlides] = await Promise.all([
     getWholesaleContent(),
     getStoreSettings(),
-    getPublicWholesaleProducts(),
+    getPublicWholesaleProducts().then((products) => products.filter((product) => !product.v2Only)),
     getWholesaleSettings(),
     getActiveHomeSlides("WHOLESALE"),
   ]);
