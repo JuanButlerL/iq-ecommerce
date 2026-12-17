@@ -1,0 +1,18 @@
+{
+  "name": "whatsapp-grupo-etiquetas",
+  "private": true,
+  "type": "module",
+  "description": "Manda el PDF de etiquetas del día al grupo de WhatsApp a la hora de corte.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node index.mjs",
+    "vincular": "node index.mjs vincular",
+    "grupos": "node index.mjs grupos",
+    "probar": "node index.mjs probar"
+  },
+  "dependencies": {
+    "baileys": "7.2.3",
+    "pino": "10.4.0",
+    "qrcode-terminal": "0.12.0"
+  }
+}
