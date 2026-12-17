@@ -1,0 +1,9 @@
+# Servicio aparte de la web: no se toca con el deploy de iqkids.com.ar.
+services:
+  whatsapp-etiquetas:
+    build: .
+    container_name: whatsapp-etiquetas
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./datos:/app/datos
