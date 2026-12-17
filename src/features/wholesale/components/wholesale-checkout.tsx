@@ -382,7 +382,11 @@ export function WholesaleCheckout({ products, settings, shippingRule, businessTy
       : null;
   // Retiro en sucursal: no se piden calle ni altura (el pedido lleva la dirección de la sucursal).
   const isBranchPickup = selectedShippingOption?.deliveryType === "BRANCH";
-  const shippingQuote = delivery.province
+  // Con Andreani/Correo/reparto propio prendidos, el envío sale del CP: hasta que haya una opción elegida no se muestra
+  // la tabla de respaldo por provincia (puede estar en $0 y se leía como "Gratis"). Solo con la logística apagada se usa la tabla.
+  const logisticsEnabled = shippingState.status !== "disabled";
+  const freeShippingThresholdReached = settings.freeShippingThresholdArs != null && subtotalArs >= settings.freeShippingThresholdArs;
+  const shippingQuote = delivery.province && (!logisticsEnabled || selectedShippingOption)
     ? calculateShippingQuote(
         subtotalArs,
         delivery.province,
@@ -406,7 +410,9 @@ export function WholesaleCheckout({ products, settings, shippingRule, businessTy
   const amountToShippingDiscount = shippingRule.discountThresholdArs ? Math.max(0, shippingRule.discountThresholdArs - subtotalArs) : 0;
   const shippingDiscountPercentage = shippingRule.discountPercentage ?? 0;
   const shippingNudge = !shippingQuote
-    ? shippingDiscountPercentage > 0 && amountToShippingDiscount === 0 && shippingRule.discountThresholdArs
+    ? freeShippingThresholdReached
+      ? "Ya tenés envío gratis."
+      : shippingDiscountPercentage > 0 && amountToShippingDiscount === 0 && shippingRule.discountThresholdArs
       ? `Tu pedido tiene ${shippingDiscountPercentage}% off en el envío. Elegí la provincia para verlo.`
       : null
     : shippingQuote.freeShippingReached
@@ -735,7 +741,11 @@ export function WholesaleCheckout({ products, settings, shippingRule, businessTy
           <dt className="text-brand-ink/65">Envío</dt>
           <dd className="font-bold text-brand-ink">
             {!shippingQuote ? (
-              <span className="font-semibold text-brand-ink/50">Elegí la provincia</span>
+              freeShippingThresholdReached ? (
+                <span className="text-emerald-700">Gratis</span>
+              ) : (
+                <span className="font-semibold text-brand-ink/50">{logisticsEnabled ? "Se calcula con tu CP" : "Elegí la provincia"}</span>
+              )
             ) : shippingQuote.freeShippingReached || (shippingQuote.shippingArs === 0 && shippingQuote.baseShippingArs > 0) ? (
               <span className="text-emerald-700">Gratis</span>
             ) : shippingQuote.shippingDiscountReached ? (
@@ -1077,7 +1087,7 @@ export function WholesaleCheckout({ products, settings, shippingRule, businessTy
                 onBranchChange={setSelectedBranch}
                 postalCode={delivery.postalCode}
                 province={delivery.province}
-                freeShipping={Boolean(shippingQuote?.freeShippingReached)}
+                freeShipping={freeShippingThresholdReached || Boolean(shippingQuote?.freeShippingReached)}
                 error={shippingError}
               />
             </div>
