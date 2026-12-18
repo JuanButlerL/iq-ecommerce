@@ -46,7 +46,9 @@ function StepCard({
 }) {
   const { items } = useHydratedWholesaleCart();
   const setQuantity = useWholesaleCartStore((state) => state.setQuantity);
-  const quantity = items.find((item) => item.key === product.id)?.quantity ?? 0;
+  const isCustom = product.kind === "CUSTOM";
+  // La caja a elección puede estar varias veces en el carrito, con distintos sabores.
+  const quantity = items.filter((item) => item.productId === product.id).reduce((sum, item) => sum + item.quantity, 0);
   const [added, setAdded] = useState(false);
   const perUnit = perUnitPrice(product);
   const saving = basePerUnit > 0 ? Math.round((1 - perUnit / basePerUnit) * 100) : 0;
@@ -66,11 +68,11 @@ function StepCard({
   return (
     <article
       className={cn(
-        "flex min-w-0 flex-col overflow-hidden rounded-[1.75rem] border-2 bg-white",
+        "flex w-[270px] shrink-0 snap-start flex-col overflow-hidden rounded-[1.75rem] border-2 bg-white sm:w-[290px]",
         product.highlighted ? "border-brand-pink bg-[#fff6f7] shadow-[0_18px_40px_rgba(244,137,145,0.22)]" : "border-[#F4D5DA]",
       )}
     >
-      <Link href={productHref(product.id)} className="relative block aspect-[4/3] overflow-hidden bg-[#FFF0F2]">
+      <Link href={productHref(product.id)} className="relative block aspect-[4/3] overflow-hidden bg-white">
         {product.highlighted && !product.soldOut ? (
           <span className="absolute left-3 top-3 z-10 rounded-full bg-brand-pink px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-white">
             Más elegido
@@ -78,7 +80,7 @@ function StepCard({
         ) : null}
         {product.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- la foto sale del admin mayorista.
-          <img src={product.imageUrl} alt={product.imageAlt || product.name} className="h-full w-full object-cover" loading="lazy" />
+          <img src={product.imageUrl} alt={product.imageAlt || product.name} className="h-full w-full object-contain p-3" loading="lazy" />
         ) : null}
       </Link>
       <div className="flex flex-1 flex-col px-5 pb-5 pt-4">
@@ -129,6 +131,14 @@ function StepCard({
             <p className="flex h-11 items-center justify-center rounded-2xl bg-brand-ink/5 text-sm font-extrabold text-brand-ink/50">Volvé pronto</p>
           ) : blockedReason && quantity === 0 ? (
             <p className="flex min-h-11 items-center justify-center rounded-2xl bg-brand-ink/5 px-3 py-2 text-center text-xs font-bold text-brand-ink/55">{blockedReason}</p>
+          ) : isCustom ? (
+            // La caja a elección se arma en su ficha, eligiendo los sabores.
+            <Link
+              href={productHref(product.id)}
+              className="flex h-11 items-center justify-center rounded-2xl bg-brand-pink text-sm font-extrabold text-white shadow-soft transition hover:bg-[#ea737d]"
+            >
+              {quantity > 0 ? `${quantity} en el carrito · armar otra` : product.buttonLabel.trim() || "Armar mi caja →"}
+            </Link>
           ) : quantity > 0 ? (
             <div className="flex h-11 items-center justify-between rounded-2xl border-2 border-brand-pink bg-white px-2">
               <button
@@ -161,12 +171,14 @@ function StepCard({
               {added ? "¡Agregado!" : product.buttonLabel.trim() || "Agregar al carrito"}
             </button>
           )}
-          <Link
-            href={productHref(product.id)}
-            className="flex h-11 items-center justify-center rounded-2xl border-2 border-brand-pink bg-white text-sm font-extrabold text-[#E8727C] transition hover:bg-[#fff6f7]"
-          >
-            {product.linkLabel.trim() || "Ver producto →"}
-          </Link>
+          {isCustom ? null : (
+            <Link
+              href={productHref(product.id)}
+              className="flex h-11 items-center justify-center rounded-2xl border-2 border-brand-pink bg-white text-sm font-extrabold text-[#E8727C] transition hover:bg-[#fff6f7]"
+            >
+              {product.linkLabel.trim() || "Ver producto →"}
+            </Link>
+          )}
         </div>
       </div>
     </article>
@@ -174,39 +186,45 @@ function StepCard({
 }
 
 // Escalera "Optimizá tu compra" (propuesta de Nico): cada paso es un producto del admin con su número de paso.
-// El pedido de prueba (solo primera compra) va solo: si está en el carrito, los demás pasos se bloquean y al revés.
+// Se elige UN paso por pedido: con un paso en el carrito, los demás se bloquean hasta quitarlo. El pedido de prueba
+// (solo primera compra) además va solo, sin otros productos.
 export function WholesaleV2StepLadder({ steps }: { steps: V2StepProduct[] }) {
   const { items } = useHydratedWholesaleCart();
   const trialIds = new Set(steps.filter((step) => step.firstPurchaseOnly).map((step) => step.id));
-  const cartHasTrial = items.some((item) => trialIds.has(item.productId));
-  const cartHasOthers = items.some((item) => !trialIds.has(item.productId));
+  const stepInCart = steps.find((step) => items.some((item) => item.productId === step.id)) ?? null;
+  const cartHasNonSteps = items.some((item) => !steps.some((step) => step.id === item.productId));
   const base = steps[0] ? perUnitPrice(steps[0]) : 0;
   const best = steps.reduce<V2StepProduct | null>((min, step) => (!min || perUnitPrice(step) < perUnitPrice(min) ? step : min), null);
 
+  const blockedReason = (step: V2StepProduct) => {
+    if (stepInCart && stepInCart.id !== step.id) {
+      return `Ya elegiste el Paso ${stepInCart.stepNumber}. Es un paso por pedido: quitalo del carrito para cambiar.`;
+    }
+    if (trialIds.has(step.id) && cartHasNonSteps) {
+      return "Este paso es para tu primera compra y va solo: vaciá el carrito para elegirlo.";
+    }
+    return null;
+  };
+
   return (
     <div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        {steps.map((step) => (
-          <StepCard
-            key={step.id}
-            product={step}
-            basePerUnit={base}
-            isBest={steps.length > 2 && best?.id === step.id}
-            blockedReason={
-              step.firstPurchaseOnly
-                ? cartHasOthers || (cartHasTrial && !items.some((item) => item.productId === step.id))
-                  ? "El pedido de prueba va solo: vaciá el carrito para elegirlo."
-                  : null
-                : cartHasTrial
-                  ? "Ya tenés el pedido de prueba en el carrito: va solo."
-                  : null
-            }
-          />
-        ))}
+      <div className="-mx-5 overflow-x-auto px-5 pb-4 [scrollbar-width:thin] snap-x snap-mandatory scroll-px-5">
+        <div className="flex gap-4">
+          {steps.map((step) => (
+            <StepCard
+              key={step.id}
+              product={step}
+              basePerUnit={base}
+              isBest={steps.length > 2 && best?.id === step.id}
+              blockedReason={blockedReason(step)}
+            />
+          ))}
+        </div>
       </div>
-      <p className="mt-5 text-center text-sm text-brand-ink/55">
-        Precios con IVA incluido. Cada display trae {steps[0]?.unitsPerDisplay ?? 12} barritas. El porcentaje de ahorro se compara con el precio por barrita del Paso{" "}
-        {steps[0]?.stepNumber ?? 1}.
+      {steps.length > 1 ? <p className="mt-1 text-center text-xs font-semibold text-brand-ink/45 md:hidden">Deslizá para ver todos los pasos →</p> : null}
+      <p className="mt-4 text-center text-sm text-brand-ink/55">
+        Precios con IVA incluido. Cada display trae {steps[0]?.unitsPerDisplay ?? 12} barritas. Elegí un paso por pedido. El porcentaje de ahorro se compara
+        con el precio por barrita del Paso {steps[0]?.stepNumber ?? 1}.
       </p>
     </div>
   );

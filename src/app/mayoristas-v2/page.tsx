@@ -92,15 +92,21 @@ export default async function WholesaleV2Page() {
     ...toWholesaleSaleProduct(product),
     theme: buildWholesaleProductTheme(product.product),
   }));
-  // Escalera "Optimizá tu compra": los productos con número de paso. El resto va en "Otras opciones".
+  // Escalera "Optimizá tu compra": los productos con número de paso. Si no se cargó el número en el admin pero el nombre
+  // empieza con "Paso N" ("Paso 1 - Probá"), se toma de ahí. El resto va en "Otras opciones".
   const steps: V2StepProduct[] = wholesaleProducts
-    .filter((product) => product.stepNumber != null && product.kind === "FIXED")
-    .sort((a, b) => a.stepNumber! - b.stepNumber! || a.sortOrder - b.sortOrder)
-    .map((product) => ({
+    .map((product) => {
+      const fromName = /^\s*paso\s*(\d{1,2})\s*[-–—·:.]?\s*(.*)$/i.exec(product.name);
+      const stepNumber = product.stepNumber ?? (fromName ? Number(fromName[1]) : null);
+      return { product, stepNumber, displayName: product.stepNumber == null && fromName ? fromName[2]!.trim() || product.name : product.name };
+    })
+    .filter((entry): entry is typeof entry & { stepNumber: number } => entry.stepNumber != null)
+    .sort((a, b) => a.stepNumber - b.stepNumber || a.product.sortOrder - b.product.sortOrder)
+    .map(({ product, stepNumber, displayName }) => ({
       ...products.find((entry) => entry.id === product.id)!,
-      stepNumber: product.stepNumber!,
+      stepNumber,
       stepName: product.stepName,
-      stepHeadline: product.stepHeadline,
+      stepHeadline: product.stepHeadline || displayName,
       firstPurchaseOnly: product.firstPurchaseOnly,
       shippingTiers: parseShippingTiers(product.shippingTiers),
     }));
