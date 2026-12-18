@@ -239,6 +239,14 @@ Si se va a hacer `git pull`:
 
 ## Historial de ajustes relevantes
 
+### 2026-12-18 - Deploy en producción: web mayorista versión 2 en /mayoristas-v2 (`ef6a2bc`, ya en main)
+
+- Deployado el 18/12 a las ~15:25 ART desde `feat/mayoristas-v2` (fast-forward de main `86adbd9` → `ef6a2bc`). Commit anterior guardado en `/opt/iqkids/backups/pre-mayoristas-v2-20261218-1812.commit`.
+- Migración aditiva `202612171900_wholesale_v2_steps` (columnas nuevas en `wholesale_products` con valores por defecto). Backup previo de la tabla: `/opt/iqkids/backups/wholesale_products-pre-v2-20261218-1821.sql.gz`.
+- `WHOLESALE_V2_PASSWORD` agregada a `.env.production` (sin CR; backup `/opt/iqkids/backups/env.production.pre-mayoristas-v2-20261218-1821`). Sin esa variable /mayoristas-v2 da 404.
+- Chequeos: `/`, `/mayoristas`, `/mayoristas-v2` y `/admin` dan 200; webhook de WhatsApp 403 (normal); `/api/mayoristas-v2/acceso` da 401 con contraseña incorrecta y 200 con la correcta. Logs sin errores.
+- Rollback: `git checkout --detach 86adbd9`, build y `up -d app`. La migración no hace falta revertirla.
+
 ### 2026-12-17 - Deploy conjunto en producción: respuesta automática de WhatsApp + tarifario Andreani en Admin > Envíos (`40c42ca`, ya en main)
 
 - Deployado el 17/12 a las ~06:25 ART desde `deploy/2026-12-17` (= `feat/whatsapp-autoreply-api` + `feat/tarifario-andreani-admin`, sobre `14dcb47`). Sin migraciones. Un solo build y reinicio.
