@@ -11,6 +11,7 @@ import { getWholesaleContent } from "@/features/wholesale/queries";
 import { getWholesaleSettings } from "@/features/wholesale/settings";
 import { getStoreSettings } from "@/features/settings/queries";
 import { hasWholesaleV2Access, isWholesaleV2Enabled } from "@/features/wholesale-v2/access";
+import { WholesaleV2BusinessProfiles } from "@/features/wholesale-v2/components/business-profiles";
 import { WholesaleV2BultoCalculator } from "@/features/wholesale-v2/components/bulto-calculator";
 import { WholesaleV2ProductCards } from "@/features/wholesale-v2/components/product-cards";
 import { WholesaleV2ShippingQuote } from "@/features/wholesale-v2/components/shipping-quote";
@@ -53,14 +54,9 @@ function Box({ children, className }: { children: ReactNode; className?: string 
   return <div className={cn("min-w-0 overflow-x-auto rounded-[22px] border border-[#F4D5DA] bg-white p-6", className)}>{children}</div>;
 }
 
-function Tile({ title, text, icon }: { title: string; text?: string; icon?: string }) {
+function Tile({ title, text }: { title: string; text?: string }) {
   return (
     <div className="rounded-[18px] border border-[#F4D5DA] bg-white p-[18px]">
-      {icon ? (
-        <div aria-hidden="true" className="mb-2.5 grid h-[42px] w-[42px] place-items-center rounded-xl bg-[#FFF0F2] font-display text-xl text-[#E8727C]">
-          {icon}
-        </div>
-      ) : null}
       <h3 className="font-display text-[19px] leading-tight text-brand-ink">{title}</h3>
       {text ? <p className="mt-1 text-sm text-brand-ink/60">{text}</p> : null}
     </div>
@@ -280,13 +276,7 @@ export default async function WholesaleV2Page() {
       {/* Perfiles */}
       <Section>
         <Heading title="Pensado para negocios como el tuyo" />
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-5">
-          <Tile icon="D" title="Dietéticas" />
-          <Tile icon="K" title="Kioscos y minimercados" />
-          <Tile icon="M" title="Tiendas de mamás y bebés" />
-          <Tile icon="E" title="Emprendedoras y revendedoras" />
-          <Tile icon="F" title="Eventos y cotillón" />
-        </div>
+        <WholesaleV2BusinessProfiles />
       </Section>
 
       {/* Razones */}
