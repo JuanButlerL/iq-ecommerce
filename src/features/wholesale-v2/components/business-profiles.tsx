@@ -1,9 +1,26 @@
 import type { ReactNode } from "react";
 
+import type { WholesaleV2Content } from "@/features/wholesale-v2/content";
+
 // Ilustraciones simples, con el trazo y los colores de los sabores de iQ Kids.
 const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-const ICONS: Record<string, ReactNode> = {
+const ICONS: Record<WholesaleV2Content["profiles"]["items"][number]["icon"], ReactNode> = {
+  // Canasta de almacén.
+  almacen: (
+    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+      <path d="M10 28h44l-5 24H15L10 28z" {...stroke} />
+      <path d="M20 28 28 12M44 28 36 12M24 36v10M32 36v10M40 36v10" {...stroke} />
+    </svg>
+  ),
+  // Camión de reparto.
+  distribuidora: (
+    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
+      <path d="M6 18h30v26H6zM36 28h12l8 8v8H36" {...stroke} />
+      <circle cx="17" cy="47" r="5" {...stroke} />
+      <circle cx="46" cy="47" r="5" {...stroke} />
+    </svg>
+  ),
   // Frasco de granel con hoja.
   dietetica: (
     <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
@@ -47,55 +64,23 @@ const ICONS: Record<string, ReactNode> = {
   ),
 };
 
-const PROFILES = [
-  {
-    key: "dietetica",
-    title: "Dietéticas",
-    text: "Sin TACC y sin azúcar agregada: justo lo que tu cliente viene a buscar.",
-    tag: "Góndola saludable",
-    bg: "#FFE3E6",
-    ink: "#E06A74",
-  },
-  {
-    key: "kiosco",
-    title: "Kioscos y minimercados",
-    text: "El display se apoya al lado de la caja y se vende solo.",
-    tag: "Impulso en caja",
-    bg: "#FFF1C7",
-    ink: "#B98800",
-  },
-  {
-    key: "bebes",
-    title: "Tiendas de mamás y bebés",
-    text: "4 a 6 ingredientes a la vista, para la mochila del jardín.",
-    tag: "Para el jardín",
-    bg: "#DDF4FD",
-    ink: "#2A9FCB",
-  },
-  {
-    key: "emprendedoras",
-    title: "Emprendedoras y revendedoras",
-    text: "Arrancás con el pack de prueba y reponés cuando querés.",
-    tag: "Sin stock grande",
-    bg: "#E6F6E3",
-    ink: "#3E9A4A",
-  },
-  {
-    key: "eventos",
-    title: "Eventos y cotillón",
-    text: "Barritas individuales para mesas dulces, cumples y souvenirs.",
-    tag: "Mesas dulces",
-    bg: "#EEE6FB",
-    ink: "#7A5BC4",
-  },
-] as const;
+// Colores por posición, con los tonos de los sabores.
+const PALETTE = [
+  { bg: "#FFE3E6", ink: "#E06A74" },
+  { bg: "#FFF1C7", ink: "#B98800" },
+  { bg: "#DDF4FD", ink: "#2A9FCB" },
+  { bg: "#E6F6E3", ink: "#3E9A4A" },
+  { bg: "#EEE6FB", ink: "#7A5BC4" },
+];
 
-export function WholesaleV2BusinessProfiles() {
+export function WholesaleV2BusinessProfiles({ items }: { items: WholesaleV2Content["profiles"]["items"] }) {
   return (
-    <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-3 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0 md:pb-0">
-      {PROFILES.map((profile, position) => (
+    <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-3 md:mx-0 md:grid md:grid-cols-[repeat(auto-fit,minmax(190px,1fr))] md:overflow-visible md:px-0 md:pb-0">
+      {items.map((item, position) => {
+        const profile = { ...item, ...PALETTE[position % PALETTE.length]! };
+        return (
         <article
-          key={profile.key}
+          key={`${item.title}-${position}`}
           className="group relative flex w-[72vw] max-w-[260px] shrink-0 snap-start flex-col overflow-hidden rounded-[26px] p-5 transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_18px_34px_rgba(32,32,32,0.10)] md:w-auto md:max-w-none"
           style={{ backgroundColor: profile.bg }}
         >
@@ -107,7 +92,7 @@ export function WholesaleV2BusinessProfiles() {
             className="relative mb-5 grid h-[76px] w-[76px] place-items-center rounded-[22px] bg-white p-3.5 shadow-[0_8px_18px_rgba(32,32,32,0.06)] transition duration-300 group-hover:-rotate-6"
             style={{ color: profile.ink }}
           >
-            {ICONS[profile.key]}
+            {ICONS[profile.icon]}
           </div>
           <h3 className="relative font-display text-[21px] leading-[1.1] text-brand-ink">{profile.title}</h3>
           <p className="relative mt-2 flex-1 text-[14px] leading-snug text-brand-ink/70">{profile.text}</p>
@@ -118,7 +103,8 @@ export function WholesaleV2BusinessProfiles() {
             {profile.tag}
           </span>
         </article>
-      ))}
+        );
+      })}
     </div>
   );
 }

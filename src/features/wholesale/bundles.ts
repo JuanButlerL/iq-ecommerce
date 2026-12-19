@@ -6,7 +6,9 @@ export type WholesaleKind = "FIXED" | "CUSTOM";
 // Un display base dentro de una unidad del producto mayorista.
 export type WholesaleComponent = { productId: string; name: string; quantity: number };
 
-export const WHOLESALE_MAX_BOX_DISPLAYS = 100;
+// Tope de seguridad para un producto armado (combo o caja). Un pedido de 130 displays tiene que poder cargarse:
+// logística ya lo parte en bultos de 100 + una caja con el resto. Coincide con el máximo de cantidad del pedido.
+export const WHOLESALE_MAX_BOX_DISPLAYS = 1000;
 
 // "Caja Barritas Cacao x 12 unidades" → "Cacao". Para mostrar composiciones cortas y claras.
 export function shortProductName(name: string) {

@@ -126,31 +126,35 @@ function StepCard({
       <p className="px-[18px] pt-1.5 text-xs font-semibold tracking-[0.06em] text-brand-ink/55 tabular-nums">
         {formatArs(product.priceArs)} {isBulto && product.displays === 10 ? "por bulto" : "total"}
       </p>
-      <div className="px-[18px] pt-2.5">
-        <div
-          className={cn(
-            "flex h-full min-h-[66px] flex-col justify-center gap-[3px] rounded-xl px-2.5 py-2 text-xs leading-[1.4]",
-            product.highlighted ? "bg-white" : "bg-[#FFF6F7]",
-          )}
-        >
-          {shipping.lines.map((line) => {
-            const free = /gratis/i.test(line) || (shipping.kind !== "tiers" && shipping.kind !== "paid");
-            const [head, ...rest] = line.split(": ");
-            return free ? (
-              <span key={line} className="font-extrabold text-[#1F7A55]">
-                {line}
-              </span>
-            ) : rest.length > 0 ? (
-              <span key={line} className="text-brand-ink/70">
-                <b className="text-brand-ink">{head}:</b> {rest.join(": ")}
-              </span>
-            ) : (
-              <span key={line} className="text-brand-ink/55">
-                {line}
-              </span>
-            );
-          })}
-        </div>
+      {/* Envío: una línea corta con ícono, sin caja; los escalones van como lista chica. */}
+      <div className="flex flex-col justify-start gap-1 px-[18px] pt-3 text-[12.5px] leading-snug">
+        {shipping.kind === "paid" ? (
+          <span className="inline-flex items-center gap-1.5 text-brand-ink/55">
+            <TruckIcon />
+            Envío según tu código postal
+          </span>
+        ) : shipping.kind === "tiers" ? (
+          <>
+            <span className="inline-flex items-center gap-1.5 font-bold text-brand-ink/70">
+              <TruckIcon />
+              Envío
+            </span>
+            {shipping.lines.map((line) => {
+              const [head, ...rest] = line.split(": ");
+              const free = /gratis/i.test(line);
+              return (
+                <span key={line} className="pl-[22px] text-brand-ink/60">
+                  {head}: <b className={free ? "text-[#1F7A55]" : "text-brand-ink"}>{rest.join(": ")}</b>
+                </span>
+              );
+            })}
+          </>
+        ) : (
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#E7F6EE] px-2.5 py-1 font-extrabold text-[#1F7A55]">
+            <TruckIcon />
+            {shipping.lines[0]}
+          </span>
+        )}
       </div>
       <div className="flex flex-col gap-2 px-[18px] pb-5 pt-3">
         {product.soldOut ? (
@@ -207,6 +211,16 @@ function StepCard({
         )}
       </div>
     </article>
+  );
+}
+
+function TruckIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 6h11v10H3zM14 10h4l3 3v3h-7" />
+      <circle cx="7" cy="17.5" r="1.8" />
+      <circle cx="17" cy="17.5" r="1.8" />
+    </svg>
   );
 }
 

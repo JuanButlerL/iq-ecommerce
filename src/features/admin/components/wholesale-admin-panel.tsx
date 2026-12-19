@@ -36,7 +36,7 @@ function parseLines(value: string) {
     .filter(Boolean);
 }
 
-function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <label className="grid content-start gap-1.5 text-sm font-bold text-brand-ink">
       {label}
@@ -46,7 +46,7 @@ function Field({ label, hint, children }: { label: string; hint?: ReactNode; chi
   );
 }
 
-function TextField({
+export function TextField({
   label,
   value,
   onChange,
@@ -72,7 +72,7 @@ function TextField({
   );
 }
 
-function LinesField({ label, value, onChange, hint }: { label: string; value: string[]; onChange: (value: string[]) => void; hint?: ReactNode }) {
+export function LinesField({ label, value, onChange, hint }: { label: string; value: string[]; onChange: (value: string[]) => void; hint?: ReactNode }) {
   // Se edita como texto libre y se convierte a lista al salir del campo, para no comerse los renglones vacíos mientras se escribe.
   const [draft, setDraft] = useState(value.join("\n"));
 
@@ -105,7 +105,7 @@ function IntroFields({ value, onChange, hideDescription }: { value: WholesaleSec
   );
 }
 
-function ListEditor<T>({
+export function ListEditor<T>({
   items,
   onChange,
   createItem,
@@ -259,7 +259,7 @@ export function ImageField({
 }
 
 // Como Field, pero sin <label> envolvente: ImageField ya tiene su propio label para el archivo.
-function ImageSlot({ label, children }: { label: string; children: ReactNode }) {
+export function ImageSlot({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid content-start gap-1.5 text-sm font-bold text-brand-ink">
       <span>{label}</span>
@@ -268,7 +268,7 @@ function ImageSlot({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
-function AdminSection({ title, description, children }: { title?: string; description?: string; children: ReactNode }) {
+export function AdminSection({ title, description, children }: { title?: string; description?: string; children: ReactNode }) {
   return (
     <Card>
       {title ? (
@@ -282,7 +282,7 @@ function AdminSection({ title, description, children }: { title?: string; descri
   );
 }
 
-function SubTitle({ children }: { children: ReactNode }) {
+export function SubTitle({ children }: { children: ReactNode }) {
   return <p className="pt-2 text-xs font-extrabold uppercase tracking-[0.18em] text-brand-ink/50">{children}</p>;
 }
 

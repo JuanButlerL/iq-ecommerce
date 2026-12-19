@@ -11,6 +11,8 @@ import { getWholesaleContent } from "@/features/wholesale/queries";
 import { getWholesaleSettings } from "@/features/wholesale/settings";
 import { getStoreSettings } from "@/features/settings/queries";
 import { hasWholesaleV2Access, isWholesaleV2Enabled } from "@/features/wholesale-v2/access";
+import { fillTokens } from "@/features/wholesale-v2/content";
+import { getWholesaleV2Content } from "@/features/wholesale-v2/content-store";
 import { WholesaleV2BusinessProfiles } from "@/features/wholesale-v2/components/business-profiles";
 import { WholesaleV2BultoCalculator } from "@/features/wholesale-v2/components/bulto-calculator";
 import { WholesaleV2ProductCards } from "@/features/wholesale-v2/components/product-cards";
@@ -26,7 +28,6 @@ import { formatArs } from "@/lib/utils/currency";
 // Usa los mismos productos, precios, carrito y checkout que /mayoristas: no cambia nada de la web actual.
 
 const FALLBACK_WHATSAPP = "5491173933235";
-const IMG = "/mayoristas-v2";
 
 export const metadata: Metadata = {
   title: "Mayoristas (versión nueva)",
@@ -75,8 +76,9 @@ export default async function WholesaleV2Page() {
     return <WholesaleV2PasswordGate />;
   }
 
-  const [content, storeSettings, wholesaleProducts, wholesaleSettings] = await Promise.all([
+  const [content, page, storeSettings, wholesaleProducts, wholesaleSettings] = await Promise.all([
     getWholesaleContent(),
+    getWholesaleV2Content(),
     getStoreSettings(),
     getPublicWholesaleProducts(),
     getWholesaleSettings(),
@@ -117,6 +119,9 @@ export default async function WholesaleV2Page() {
   const distribuidor = tiers?.tiers.find((tier) => tier.key === "distribuidor");
   const quoteProduct = products.find((product) => product.id === mayorista?.productId) ?? products.find((product) => product.kind === "FIXED");
   const minBultos = Math.max(1, Math.round(wholesaleSettings.minDisplays / bultoDisplays));
+  // Displays del pedido más chico que se puede hacer (hoy el Paso 1): reemplaza {prueba} en los textos del admin.
+  const trialDisplays = steps.length > 0 ? Math.min(...steps.map((step) => Math.max(1, step.displays))) : 3;
+  const t = (value: string) => fillTokens(value, { prueba: trialDisplays });
 
   const paymentMethods = [
     wholesaleSettings.enableMercadoPago ? "Mercado Pago" : null,
@@ -148,84 +153,80 @@ export default async function WholesaleV2Page() {
       <section className="bg-[#FFF0F2] px-5 py-12">
         <div className="mx-auto grid max-w-[1120px] items-center gap-9 md:grid-cols-[1.05fr_1fr]">
           <div className="min-w-0">
-            <h1 className="mb-3.5 text-balance font-display text-[34px] leading-[1.08] md:text-[54px]">
-              Sumá a tu local los snacks que las familias eligen para sus chicos.
-            </h1>
-            <p className="max-w-[640px] text-brand-ink/60">Para dietéticas, almacenes, kioscos y distribuidoras.</p>
+            <h1 className="mb-3.5 text-balance font-display text-[34px] leading-[1.08] md:text-[54px]">{t(page.hero.title)}</h1>
+            {page.hero.subtitle ? <p className="max-w-[640px] text-brand-ink/60">{t(page.hero.subtitle)}</p> : null}
             <ul className="my-[18px] flex flex-wrap gap-2">
-              {["4 a 6 ingredientes", "Sin azúcar agregada", "Sin TACC", "Envío a todo el país"].map((badge) => (
+              {page.hero.badges.map((badge) => (
                 <li key={badge} className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-medium">
-                  {badge}
+                  {t(badge)}
                 </li>
               ))}
-              <li className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-bold">Comprás directo en la web</li>
+              {page.hero.highlightBadge ? (
+                <li className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-bold">{t(page.hero.highlightBadge)}</li>
+              ) : null}
             </ul>
             <div className="mt-1.5 flex flex-wrap gap-3">
-              <Link href="/mayoristas/registro" className={primaryButton}>
-                Quiero vender iQ Kids →
-              </Link>
-              <a href="#productos" className={outlineButton}>
-                Ver precios y pedir desde 3 displays
-              </a>
+              {page.hero.primaryLabel ? (
+                <Link href="/mayoristas/registro" className={primaryButton}>
+                  {t(page.hero.primaryLabel)}
+                </Link>
+              ) : null}
+              {page.hero.secondaryLabel ? (
+                <a href="#productos" className={outlineButton}>
+                  {t(page.hero.secondaryLabel)}
+                </a>
+              ) : null}
             </div>
           </div>
-          <div className="min-w-0">
-            {/* eslint-disable-next-line @next/next/no-img-element -- foto fija del diseño, ya optimizada. */}
-            <img
-              src={`${IMG}/hero-gondola.jpg`}
-              alt="Displays de iQ Kids Maní, Banana y Cacao abiertos, con las barritas a la vista, sobre una góndola"
-              className="aspect-[16/10] w-full rounded-3xl object-cover"
-            />
-          </div>
+          {page.hero.imageUrl ? (
+            <div className="min-w-0">
+              {/* eslint-disable-next-line @next/next/no-img-element -- foto del admin (Página v2). */}
+              <img src={page.hero.imageUrl} alt={page.hero.imageAlt} className="aspect-[16/10] w-full rounded-3xl object-cover" />
+            </div>
+          ) : null}
         </div>
       </section>
 
       {/* Números */}
-      <section className="px-5 pb-10 pt-9 md:pb-14">
-        <div className="mx-auto grid max-w-[1120px] grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-4">
-          {[
-            { value: "+5.000", label: "familias ya la probaron online y en más de 130 comercios" },
-            { value: "4 a 6", label: "ingredientes reales según el sabor" },
-            { value: "0 g", label: "de azúcar agregada en cada barrita" },
-            { value: "Sin TACC", label: "con certificación en el envase" },
-          ].map((stat) => (
-            <div key={stat.value} className="rounded-[18px] border border-[#F4D5DA] bg-white p-[18px]">
-              <b className="block font-display text-[30px] leading-tight text-[#E8727C]">{stat.value}</b>
-              <span className="text-sm text-brand-ink/60">{stat.label}</span>
-            </div>
-          ))}
-        </div>
-      </section>
+      {page.stats.length > 0 ? (
+        <section className="px-5 pb-10 pt-9 md:pb-14">
+          <div className="mx-auto grid max-w-[1120px] grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+            {page.stats.map((stat) => (
+              <div key={`${stat.value}-${stat.label}`} className="rounded-[18px] border border-[#F4D5DA] bg-white p-[18px]">
+                <b className="block font-display text-[30px] leading-tight text-[#E8727C]">{t(stat.value)}</b>
+                <span className="text-sm text-brand-ink/60">{t(stat.label)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {/* Productos y precios */}
       <Section id="productos" white>
-        <Heading title="Productos y precios" lead="Precios con IVA incluido." />
-        <div className="mb-8">
-          <p className="mb-3 font-bold">Mirá qué vas a vender</p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
-            {[
-              { src: "barritas.jpg", alt: "Barritas iQ Kids de Maní, Banana y Cacao", caption: "La barrita" },
-              { src: "display-abierto.jpg", alt: "Displays abiertos con barritas", caption: `El display abierto (${unitsPerDisplay} barritas)` },
-              { src: "bulto.jpg", alt: `Bulto con ${bultoDisplays} displays`, caption: `El bulto (${bultoDisplays} displays)` },
-              { src: "gondola.jpg", alt: "Displays de iQ Kids en una góndola real", caption: "En la góndola" },
-            ].map((item) => (
-              <figure key={item.src} className="overflow-hidden rounded-2xl border border-[#F4D5DA] bg-white">
-                {/* eslint-disable-next-line @next/next/no-img-element -- fotos fijas del diseño. */}
-                <img src={`${IMG}/${item.src}`} alt={item.alt} className="aspect-[4/3] w-full object-cover" loading="lazy" />
-                <figcaption className="px-3 py-2 text-[13px] font-semibold">{item.caption}</figcaption>
-              </figure>
-            ))}
+        <Heading title={t(page.products.title)} lead={t(page.products.lead) || undefined} />
+        {page.products.gallery.length > 0 ? (
+          <div className="mb-8">
+            {page.products.galleryTitle ? <p className="mb-3 font-bold">{t(page.products.galleryTitle)}</p> : null}
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {page.products.gallery.map((item, index) => (
+                <figure key={`${item.imageUrl}-${index}`} className="overflow-hidden rounded-2xl border border-[#F4D5DA] bg-white">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- fotos del admin (Página v2). */}
+                  <img src={item.imageUrl} alt={item.caption} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+                  {item.caption ? <figcaption className="px-3 py-2 text-[13px] font-semibold">{t(item.caption)}</figcaption> : null}
+                </figure>
+              ))}
+            </div>
           </div>
-        </div>
+        ) : null}
 
         {steps.length > 0 ? (
           <>
             <div className="mb-4 flex max-w-[640px] flex-col gap-3">
-              <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-brand-pink">Los productos</p>
-              <h3 className="font-display text-[32px] font-normal leading-[1.1] md:text-[48px]">Encontrá el combo ideal para tu comercio</h3>
-              <p className="text-[15px] leading-normal text-brand-ink/70">
-                Empezá con poco y, a medida que tus clientes las eligen, cada barrita te sale menos. Mientras más avanzás, mejor precio por unidad.
-              </p>
+              {page.products.ladderEyebrow ? (
+                <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-brand-pink">{t(page.products.ladderEyebrow)}</p>
+              ) : null}
+              <h3 className="font-display text-[32px] font-normal leading-[1.1] md:text-[48px]">{t(page.products.ladderTitle)}</h3>
+              {page.products.ladderText ? <p className="text-[15px] leading-normal text-brand-ink/70">{t(page.products.ladderText)}</p> : null}
             </div>
             <WholesaleV2StepLadder steps={steps} freeShippingFromArs={wholesaleSettings.freeShippingThresholdArs ?? null} />
             {otherProducts.length > 0 ? (
@@ -274,29 +275,34 @@ export default async function WholesaleV2Page() {
       </Section>
 
       {/* Perfiles */}
-      <Section>
-        <Heading title="Pensado para negocios como el tuyo" />
-        <WholesaleV2BusinessProfiles />
-      </Section>
+      {page.profiles.items.length > 0 ? (
+        <Section>
+          <Heading title={t(page.profiles.title)} />
+          <WholesaleV2BusinessProfiles items={page.profiles.items.map((item) => ({ ...item, title: t(item.title), text: t(item.text), tag: t(item.tag) }))} />
+        </Section>
+      ) : null}
 
       {/* Razones */}
-      <Section white>
-        <Heading title="Por qué funciona en el punto de venta" />
-        <div className="grid items-center gap-7 md:grid-cols-2">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Tile title="Demanda creada en redes" text="Las familias ya conocen la marca antes de llegar a tu local." />
-            <Tile title="Packaging que informa" text="4 a 6 ingredientes visibles en el frente." />
-            <Tile title="Comercios que reponen" text="Más de un tercio recompró, cada 5 semanas en promedio." />
-            <Tile title="Sin objeciones de etiqueta" text="Sin TACC y sin azúcar agregada." />
+      {page.reasons.items.length > 0 ? (
+        <Section white>
+          <Heading title={t(page.reasons.title)} />
+          <div className={cn("grid items-center gap-7", page.reasons.imageUrl && "md:grid-cols-2")}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {page.reasons.items.map((item) => (
+                <Tile key={item.title} title={t(item.title)} text={t(item.text)} />
+              ))}
+            </div>
+            {page.reasons.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- foto del admin (Página v2).
+              <img src={page.reasons.imageUrl} alt={page.reasons.imageAlt} className="w-full rounded-[22px]" loading="lazy" />
+            ) : null}
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element -- foto fija del diseño. */}
-          <img src={`${IMG}/gondola.jpg`} alt="Display de iQ Kids en una góndola de dietética" className="w-full rounded-[22px]" loading="lazy" />
-        </div>
-      </Section>
+        </Section>
+      ) : null}
 
       {/* Condiciones */}
       <Section id="envios">
-        <Heading title="Condiciones de compra" />
+        <Heading title={t(page.conditions.title)} />
         <div className="grid gap-6 md:grid-cols-2">
           <Box>
             <table className="w-full border-collapse text-left text-[14.5px]">
@@ -307,16 +313,14 @@ export default async function WholesaleV2Page() {
                     "Pedido mínimo",
                     `${minBultos} bulto${minBultos === 1 ? "" : "s"} (${wholesaleSettings.minDisplays} displays) para mayoristas, combinando sabores.${
                       distribuidor ? ` Distribuidores: ${distribuidor.minBultos} bultos.` : ""
-                    } Pack de prueba desde 3 displays.`,
+                    }${steps.length > 0 ? ` Pedido de prueba desde ${trialDisplays} displays.` : ""}`,
                   ],
                   ["Pago", paymentText],
-                  [
-                    "Envíos",
-                    "Todo el país; CABA y GBA con reparto propio. Costo y plazo se calculan con tu código postal (cotizador). Entrega en expreso en CABA. Retiro en Perón 1966.",
-                  ],
-                  ["Vencimiento", "5 meses desde la elaboración."],
-                  ["Factura", "A o B, electrónica."],
-                ].map(([label, value]) => (
+                  ["Envíos", t(page.conditions.shippingRow)],
+                  ...page.conditions.extraRows.map((row) => [row.label, t(row.value)]),
+                ]
+                  .filter(([label, value]) => label && value)
+                  .map(([label, value]) => (
                   <tr key={label}>
                     <th className="w-[120px] border-b border-[#F4D5DA] px-2.5 py-2.5 align-top text-xs font-semibold uppercase tracking-[0.08em] text-brand-ink/55">
                       {label}
@@ -328,14 +332,13 @@ export default async function WholesaleV2Page() {
             </table>
           </Box>
           <Box>
-            <h3 className="mt-2.5 font-display text-[22px]">Cotizá tu envío antes de registrarte</h3>
-            <p className="mt-1 text-[15px] text-brand-ink/60">Ingresá tu código postal y mirá costo y plazo.</p>
+            <h3 className="mt-2.5 font-display text-[22px]">{t(page.conditions.quoteTitle)}</h3>
+            {page.conditions.quoteText ? <p className="mt-1 text-[15px] text-brand-ink/60">{t(page.conditions.quoteText)}</p> : null}
             {quoteProduct ? <WholesaleV2ShippingQuote productId={quoteProduct.id} productLabel={quoteProduct.name} /> : null}
             <ul className="mt-3.5 grid gap-2 text-[14.5px]">
-              <li>
-                • Entrega en expreso en CABA <span className="text-brand-ink/55">(Biletta, Punta Alta, combi a Lincoln)</span>
-              </li>
-              <li>• Retiro en Perón 1966</li>
+              {page.conditions.quoteBullets.map((bullet) => (
+                <li key={bullet}>• {t(bullet)}</li>
+              ))}
               {freeShippingText ? <li>• {freeShippingText}</li> : null}
             </ul>
           </Box>
@@ -343,79 +346,82 @@ export default async function WholesaleV2Page() {
       </Section>
 
       {/* Pasos */}
-      <Section white>
-        <Heading title="Empezar es simple" />
-        <ol className="grid gap-5 md:grid-cols-3">
-          {[
-            { title: "Elegí tu pack", text: `Pack de prueba, bulto${distribuidor ? ` o ${distribuidor.minBultos} bultos` : ""}. Los precios ya están en la web.` },
-            { title: "Calculá el envío y pagá online", text: "El total del carrito coincide con el precio de la ficha, con el envío ya incluido." },
-            { title: "Recibís y empezás a vender", text: "Envío nacional, kit de venta descargable y reposición por WhatsApp." },
-          ].map((step, index) => (
-            <li key={step.title} className="rounded-[22px] border border-[#F4D5DA] bg-white p-6">
-              <span className="font-display text-[44px] leading-none text-brand-pink">{index + 1}</span>
-              <h3 className="mt-1 font-display text-[22px]">{step.title}</h3>
-              <p className="mt-1 text-brand-ink/70">{step.text}</p>
-            </li>
-          ))}
-        </ol>
-      </Section>
+      {page.start.items.length > 0 ? (
+        <Section white>
+          <Heading title={t(page.start.title)} />
+          <ol className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+            {page.start.items.map((step, index) => (
+              <li key={`${step.title}-${index}`} className="rounded-[22px] border border-[#F4D5DA] bg-white p-6">
+                <span className="font-display text-[44px] leading-none text-brand-pink">{index + 1}</span>
+                <h3 className="mt-1 font-display text-[22px]">{t(step.title)}</h3>
+                <p className="mt-1 text-brand-ink/70">{t(step.text)}</p>
+              </li>
+            ))}
+          </ol>
+        </Section>
+      ) : null}
 
       {/* Registro */}
       <Section id="registro">
-        <Heading title="Registrá tu negocio" lead="Tres pasos cortos para cargar tus datos." />
+        <Heading title={t(page.register.title)} lead={t(page.register.lead) || undefined} />
         <Box className="max-w-[640px]">
-          <h3 className="font-display text-[22px]">Tus datos en 3 pasos</h3>
-          <div className="my-3.5 flex flex-wrap gap-2">
-            {["1 · Datos", "2 · Datos fiscales", "3 · Envío"].map((step) => (
-              <span key={step} className="rounded-full border-2 border-[#F4D5DA] bg-white px-3.5 py-1 text-[13.5px] font-semibold">
-                {step}
-              </span>
-            ))}
-          </div>
-          <p className="text-[15px] text-brand-ink/70">Con tu CUIT completamos la razón social y la condición frente al IVA. Después ya comprás con tus datos cargados.</p>
+          <h3 className="font-display text-[22px]">{t(page.register.boxTitle)}</h3>
+          {page.register.chips.length > 0 ? (
+            <div className="my-3.5 flex flex-wrap gap-2">
+              {page.register.chips.map((chip) => (
+                <span key={chip} className="rounded-full border-2 border-[#F4D5DA] bg-white px-3.5 py-1 text-[13.5px] font-semibold">
+                  {t(chip)}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {page.register.text ? <p className="text-[15px] text-brand-ink/70">{t(page.register.text)}</p> : null}
           <Link href="/mayoristas/registro" className={cn(primaryButton, "mt-4")}>
-            Registrar mi negocio →
+            {t(page.register.buttonLabel) || "Registrar mi negocio →"}
           </Link>
         </Box>
       </Section>
 
       {/* Kit */}
-      <Section id="kit">
-        <Heading title="Kit para comercios" lead="Material para tu local, tus redes y tu vidriera: placas, flyers y fotos del producto." />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
-          {[
-            { src: "placa-redes.jpg", alt: "Placa para redes de iQ Kids", title: "Placa para redes", note: "JPG cuadrado" },
-            { src: "flyer-promo.jpg", alt: "Flyer de promoción de iQ Kids", title: "Flyer de promo", note: "JPG 4:5" },
-            { src: "display-abierto.jpg", alt: "Render del display de iQ Kids", title: "Foto del display", note: "JPG" },
-            { src: "barritas.jpg", alt: "Barritas de iQ Kids", title: "Foto de producto", note: "JPG" },
-          ].map((item) => (
-            <a
-              key={item.src}
-              href={`${IMG}/${item.src}`}
-              download
-              className="group overflow-hidden rounded-[18px] border border-[#F4D5DA] bg-white transition hover:-translate-y-0.5"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- material descargable. */}
-              <img src={`${IMG}/${item.src}`} alt={item.alt} className="aspect-square w-full object-cover" loading="lazy" />
-              <div className="px-3.5 py-3 text-[14.5px] font-semibold">
-                {item.title}
-                <small className="block font-normal text-brand-ink/55">{item.note} · Descargar</small>
-              </div>
-            </a>
-          ))}
-        </div>
-      </Section>
+      {page.kit.items.length > 0 ? (
+        <Section id="kit">
+          <Heading title={t(page.kit.title)} lead={t(page.kit.lead) || undefined} />
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {page.kit.items.map((item, index) => {
+              const external = Boolean(item.downloadUrl);
+              return (
+                <a
+                  key={`${item.imageUrl}-${index}`}
+                  href={item.downloadUrl || item.imageUrl}
+                  {...(external ? { target: "_blank", rel: "noopener noreferrer" } : { download: "" })}
+                  className="group overflow-hidden rounded-[18px] border border-[#F4D5DA] bg-white transition hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(32,32,32,0.08)]"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- material descargable del admin. */}
+                  <img src={item.imageUrl} alt={item.title} className="aspect-square w-full object-cover" loading="lazy" />
+                  <div className="px-3.5 py-3 text-[14.5px] font-semibold">
+                    {t(item.title)}
+                    <small className="mt-0.5 flex items-center gap-1 font-bold text-[#E06A74]">
+                      {item.note ? <span className="font-normal text-brand-ink/55">{item.note} ·</span> : null}
+                      {external ? "Abrir ↗" : "Descargar ↓"}
+                    </small>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </Section>
+      ) : null}
 
       {/* FAQ */}
       <Section id="faq">
-        <Heading title="Preguntas frecuentes" />
+        <Heading title={t(page.faq.title)} />
         <div className="space-y-2.5">
           {[
             {
               q: "¿Cuál es el pedido mínimo?",
               a: `Mayoristas: ${minBultos} bulto${minBultos === 1 ? "" : "s"} (${wholesaleSettings.minDisplays} displays, ${(wholesaleSettings.minDisplays * unitsPerDisplay).toLocaleString("es-AR")} barritas).${
                 distribuidor ? ` Distribuidores: ${distribuidor.minBultos} bultos.` : ""
-              } Si recién empezás, podés pedir un pack de prueba desde 3 displays.`,
+              }${steps.length > 0 ? ` Si recién empezás, podés hacer un pedido de prueba desde ${trialDisplays} displays.` : ""}`,
             },
             mayorista
               ? {
@@ -423,11 +429,8 @@ export default async function WholesaleV2Page() {
                   a: `${formatArs(mayorista.perUnitArs)} para comercios${distribuidor ? ` y ${formatArs(distribuidor.perUnitArs)} para distribuidores` : ""}.`,
                 }
               : null,
-            { q: "¿Cómo se envía al interior?", a: "Por transporte o Andreani. Calculá costo y plazo con tu código postal antes de registrarte." },
             { q: "¿Cómo se paga?", a: paymentText },
-            { q: "¿Qué trae cada display?", a: `${unitsPerDisplay} barritas del mismo sabor. El display Mix trae los tres sabores.` },
-            { q: "¿Cuánto dura? ¿Es sin TACC?", a: "Vence a los 5 meses de la elaboración. Es sin TACC." },
-            { q: "¿Dónde retiro y qué factura reciben?", a: "Retiro en Perón 1966. Factura A o B electrónica." },
+            ...page.faq.items.map((item) => ({ q: t(item.question), a: t(item.answer) })),
           ]
             .filter((item): item is { q: string; a: string } => Boolean(item))
             .map((item) => (
