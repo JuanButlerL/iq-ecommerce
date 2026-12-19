@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { AnnouncementMarquee } from "@/components/layout/announcement-marquee";
 import { WholesaleOrderBar } from "@/features/wholesale/components/wholesale-product-grid";
 import { buildWholesaleProductTheme } from "@/features/wholesale/product-theme";
 import { getPublicWholesaleProducts, toWholesaleSaleProduct } from "@/features/wholesale/products";
@@ -144,10 +145,8 @@ export default async function WholesaleV2Page() {
 
   return (
     <div className="bg-[#FFF8F9] text-brand-ink">
-      {/* Aviso de revisión: no lo ve nadie sin la contraseña. */}
-      <div className="bg-brand-ink px-5 py-2 text-center text-[13px] text-white">
-        Versión nueva en revisión · El carrito y el checkout todavía son los de la web actual
-      </div>
+      {/* Mismo cartel de arriba que /mayoristas (Admin > Mayoristas > Página), si está cargado. */}
+      {content.topbar ? <AnnouncementMarquee text={content.topbar} className="wholesale-topbar bg-brand-pink" /> : null}
 
       {/* Hero */}
       <section className="bg-[#FFF0F2] px-5 py-12">
@@ -225,13 +224,14 @@ export default async function WholesaleV2Page() {
 
         {steps.length > 0 ? (
           <>
-            <div className="mb-6 max-w-2xl">
-              <h3 className="font-display text-[26px] leading-tight md:text-[32px]">Optimizá tu compra</h3>
-              <p className="mt-2 text-brand-ink/65">
+            <div className="mb-4 flex max-w-[640px] flex-col gap-3">
+              <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-brand-pink">Los productos</p>
+              <h3 className="font-display text-[32px] font-normal leading-[1.1] md:text-[48px]">Encontrá el combo ideal para tu comercio</h3>
+              <p className="text-[15px] leading-normal text-brand-ink/70">
                 Empezá con poco y, a medida que tus clientes las eligen, cada barrita te sale menos. Mientras más avanzás, mejor precio por unidad.
               </p>
             </div>
-            <WholesaleV2StepLadder steps={steps} />
+            <WholesaleV2StepLadder steps={steps} freeShippingFromArs={wholesaleSettings.freeShippingThresholdArs ?? null} />
             {otherProducts.length > 0 ? (
               <div className="mt-12">
                 <h3 className="mb-5 font-display text-[22px] md:text-[26px]">Otras opciones</h3>
