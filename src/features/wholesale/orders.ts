@@ -80,6 +80,10 @@ async function assertFirstPurchase(input: { customerId: string | null; cuit: str
   }
 }
 
+function joinNonEmpty(parts: (string | null | undefined)[]) {
+  return parts.filter(Boolean).join(" ");
+}
+
 function splitName(fullName: string) {
   const [firstName, ...rest] = fullName.trim().split(/\s+/);
   return { firstName: firstName ?? fullName, lastName: rest.join(" ") };
@@ -170,7 +174,10 @@ export async function createWholesaleOrder(payload: unknown) {
   if (trialLines.length > 0) {
     await assertFirstPurchase({ customerId: isNewCustomer ? null : customer.id, cuit: customer.cuit, email: customer.email, phone: input.delivery.phone });
   }
-  const isBranchSelection = input.shipping?.deliveryType === "BRANCH";
+  // Versión nueva: entrega en un expreso. El pedido va a la dirección del expreso (sin etiqueta de Andreani) con un
+  // remito con los datos del destino final; el flete del expreso lo paga el cliente en destino.
+  const expreso = input.deliveryMode === "EXPRESO" && input.expreso ? input.expreso : null;
+  const isBranchSelection = !expreso && input.shipping?.deliveryType === "BRANCH";
   // Retirar en una sucursal no es "otra dirección" del cliente.
   const deliveryAddressChanged = !isNewCustomer && !isBranchSelection && !isSameDeliveryAddress(customer, input.delivery);
 
@@ -179,28 +186,30 @@ export async function createWholesaleOrder(payload: unknown) {
   const wholesaleShippingSettings = buildWholesaleShippingSettings(shippingRule, settings.freeShippingThresholdArs);
   const provinceShippingQuote = calculateShippingQuote(subtotalArs, input.delivery.province, wholesaleShippingSettings);
   // Con la integración logística prendida: la logística del cliente si tiene una cargada, si no la tabla de CP.
-  const logistics = await resolveCheckoutShipping({
-    channel: "WHOLESALE",
-    postalCode: input.delivery.postalCode,
-    province: input.delivery.province,
-    locality: input.delivery.city,
-    lines: lines.map((line) => ({
-      quantity: line.quantity,
-      unit: { weightGrams: line.product.weightGrams, lengthCm: line.product.lengthCm, widthCm: line.product.widthCm, heightCm: line.product.heightCm },
-      components: line.components.map((component) => {
-        const dims = line.product.components.find((entry) => entry.productId === component.productId)?.product;
-        return {
-          quantity: component.quantity,
-          unit: { weightGrams: dims?.weightGrams ?? null, lengthCm: dims?.lengthCm ?? null, widthCm: dims?.widthCm ?? null, heightCm: dims?.heightCm ?? null },
-        };
-      }),
-    })),
-    declaredValueArs: subtotalArs,
-    fallbackPriceArs: provinceShippingQuote.baseShippingArs,
-    preferredCarrier: "preferredCarrier" in customer ? (customer.preferredCarrier ?? null) : null,
-    customerShippingPriceArs: "shippingPriceArs" in customer ? (customer.shippingPriceArs ?? null) : null,
-    selection: input.shipping,
-  });
+  const logistics = expreso
+    ? ({ enabled: false } as const)
+    : await resolveCheckoutShipping({
+        channel: "WHOLESALE",
+        postalCode: input.delivery.postalCode,
+        province: input.delivery.province,
+        locality: input.delivery.city,
+        lines: lines.map((line) => ({
+          quantity: line.quantity,
+          unit: { weightGrams: line.product.weightGrams, lengthCm: line.product.lengthCm, widthCm: line.product.widthCm, heightCm: line.product.heightCm },
+          components: line.components.map((component) => {
+            const dims = line.product.components.find((entry) => entry.productId === component.productId)?.product;
+            return {
+              quantity: component.quantity,
+              unit: { weightGrams: dims?.weightGrams ?? null, lengthCm: dims?.lengthCm ?? null, widthCm: dims?.widthCm ?? null, heightCm: dims?.heightCm ?? null },
+            };
+          }),
+        })),
+        declaredValueArs: subtotalArs,
+        fallbackPriceArs: provinceShippingQuote.baseShippingArs,
+        preferredCarrier: "preferredCarrier" in customer ? (customer.preferredCarrier ?? null) : null,
+        customerShippingPriceArs: "shippingPriceArs" in customer ? (customer.shippingPriceArs ?? null) : null,
+        selection: input.shipping,
+      });
   if (input.paymentMethod === "DEFERRED") {
     if (!customer.allowDeferredPayment) {
       throw new AppError("El pago posterior a la entrega no está habilitado para tu cuenta. Elegí otro medio de pago.", 400, true);
@@ -209,13 +218,34 @@ export async function createWholesaleOrder(payload: unknown) {
       throw new AppError("El pago posterior a la entrega solo está disponible para tu dirección habitual. Elegí otro medio de pago o usá esa dirección.", 400, true);
     }
   }
-  const shippingQuote = logistics.enabled
-    ? calculateShippingQuote(subtotalArs, input.delivery.province, wholesaleShippingSettings, subtotalArs, logistics.option.carrierPriceArs)
-    : provinceShippingQuote;
+  const shippingQuote = expreso
+    ? { ...provinceShippingQuote, shippingArs: 0 }
+    : logistics.enabled
+      ? calculateShippingQuote(subtotalArs, input.delivery.province, wholesaleShippingSettings, subtotalArs, logistics.option.carrierPriceArs)
+      : provinceShippingQuote;
   // Retiro en sucursal: el pedido (planilla, app, mail) lleva la dirección de la sucursal.
   const branch = logistics.enabled ? logistics.branch : null;
-  const orderAddress = branch
+  const finalDestination = [joinNonEmpty([input.delivery.street, input.delivery.floor]), input.delivery.city, input.delivery.province, `CP ${input.delivery.postalCode}`]
+    .filter(Boolean)
+    .join(", ");
+  const orderAddress = expreso
     ? {
+        province: expreso.province,
+        locality: expreso.city,
+        postalCode: expreso.postalCode ?? "",
+        addressLine: expreso.street,
+        addressExtra: [
+          `ENTREGA EN EXPRESO ${expreso.name}${expreso.phone ? ` (tel. ${expreso.phone})` : ""}`,
+          `Destino final: ${finalDestination}`,
+          `Recibe ${input.delivery.contactName}${input.receiverDni ? `, DNI ${input.receiverDni}` : ""}, tel. ${input.delivery.phone}`,
+          input.delivery.reference,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }
+    : branch
+    ? {
+        province: input.delivery.province,
         locality: branch.locality || input.delivery.city,
         postalCode: /^\d{4,8}$/.test(branch.postalCode ?? "") ? branch.postalCode : input.delivery.postalCode,
         addressLine: branch.address || input.delivery.street,
@@ -225,6 +255,7 @@ export async function createWholesaleOrder(payload: unknown) {
           .slice(0, 200),
       }
     : {
+        province: input.delivery.province,
         locality: input.delivery.city,
         postalCode: input.delivery.postalCode,
         addressLine: input.delivery.street,
@@ -268,7 +299,7 @@ export async function createWholesaleOrder(payload: unknown) {
             customerTaxId: customer.cuit,
             customerBusinessName: customer.legalName || customer.businessName,
             customerTaxCondition: input.taxCondition,
-            province: input.delivery.province,
+            province: orderAddress.province,
             locality: orderAddress.locality,
             postalCode: orderAddress.postalCode,
             addressLine: orderAddress.addressLine,
@@ -286,6 +317,17 @@ export async function createWholesaleOrder(payload: unknown) {
             paymentProviderStatus: paymentMethod === "MERCADO_PAGO" ? "pending" : null,
             paymentProviderStatusDetail: paymentMethod === "MERCADO_PAGO" ? "waiting_checkout" : null,
             deliveryAddressChanged,
+            // Versión nueva: modo de entrega, DNI de quien recibe y expreso (para el remito). Vacío en la web actual.
+            ...(input.deliveryMode || input.receiverDni
+              ? {
+                  wholesaleDelivery: {
+                    mode: expreso ? "EXPRESO" : "HOME",
+                    receiverDni: input.receiverDni,
+                    expreso,
+                    finalDestination: { ...input.delivery },
+                  },
+                }
+              : {}),
             syncStatus: SyncStatus.PENDING,
             marketingSessionId: marketingSession?.id ?? null,
             marketingVisitorId: marketingSession?.visitorId ?? null,
@@ -333,6 +375,7 @@ export async function createWholesaleOrder(payload: unknown) {
               pricing.extraDiscountArs > 0 ? `Descuento especial del CUIT ${pricing.extraDiscountPercentage}%.` : null,
               pricing.transferDiscountArs > 0 ? `Descuento por transferencia ${pricing.transferDiscountPercentage}%.` : null,
               deliveryAddressChanged ? "Dirección de entrega distinta a la del maestro." : null,
+              expreso ? `Entrega en expreso ${expreso.name} (${expreso.street}, ${expreso.city}). Destino final: ${finalDestination}.` : null,
             ]
               .filter(Boolean)
               .join(" "),
@@ -404,7 +447,9 @@ export async function createWholesaleOrder(payload: unknown) {
       businessName: customer.businessName || customer.legalName,
       taxConditionLabel: TAX_CONDITION_LABELS[input.taxCondition],
       invoiceType: getInvoiceType(input.taxCondition),
-      address: [input.delivery.street, input.delivery.floor, input.delivery.city, input.delivery.province, `CP ${input.delivery.postalCode}`].filter(Boolean).join(", "),
+      address: expreso
+        ? `Entrega en el expreso ${expreso.name}: ${[expreso.street, expreso.city, expreso.province].join(", ")}. Destino final: ${finalDestination}`
+        : [input.delivery.street, input.delivery.floor, input.delivery.city, input.delivery.province, `CP ${input.delivery.postalCode}`].filter(Boolean).join(", "),
       reference: input.delivery.reference,
       notes: input.notes,
       paymentMethod: input.paymentMethod,

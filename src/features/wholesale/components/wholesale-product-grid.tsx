@@ -152,7 +152,15 @@ export function WholesaleProductGrid({ products, minDisplays }: { products: Whol
 }
 
 // Barra fija con el pedido en curso. Recibe todos los productos a la venta para calcular bien el subtotal.
-export function WholesaleOrderBar({ products, minDisplays }: { products: WholesaleGridProduct[]; minDisplays: number }) {
+export function WholesaleOrderBar({
+  products,
+  minDisplays,
+  cartHref = "/mayoristas/carrito",
+}: {
+  products: WholesaleGridProduct[];
+  minDisplays: number;
+  cartHref?: string;
+}) {
   const { items } = useHydratedWholesaleCart();
   const lines = resolveCartLines(items, products).filter((line) => !line.problem);
   const displays = lines.reduce((sum, line) => sum + line.displays, 0);
@@ -181,7 +189,7 @@ export function WholesaleOrderBar({ products, minDisplays }: { products: Wholesa
             </p>
           </div>
           <Link
-            href="/mayoristas/carrito"
+            href={cartHref}
             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-brand-pink px-5 py-3 text-sm font-extrabold text-white shadow-soft transition hover:bg-[#ea737d]"
           >
             <ShoppingCart className="h-4 w-4" aria-hidden="true" />

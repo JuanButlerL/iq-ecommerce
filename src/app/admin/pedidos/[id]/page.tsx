@@ -42,6 +42,12 @@ export default async function AdminOrderDetailPage({
       <div>
         <p className="text-sm font-extrabold uppercase tracking-[0.18em] text-brand-pink">{isWholesale ? "Pedido mayorista" : "Pedido"}</p>
         <h1 className="font-display text-5xl text-brand-ink">{order.publicOrderNumber}</h1>
+        {isWholesale ? (
+          <Link href={`/admin/pedidos/${order.id}/remito`} className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-brand-pink hover:underline">
+            <FileText className="h-4 w-4" aria-hidden="true" />
+            {order.addressExtra?.startsWith("ENTREGA EN EXPRESO") ? "Remito para el expreso" : "Remito"}
+          </Link>
+        ) : null}
       </div>
       <div className="grid gap-4 md:grid-cols-4">
         <Card className="space-y-2 p-5">

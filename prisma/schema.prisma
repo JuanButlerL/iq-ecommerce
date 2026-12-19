@@ -1022,6 +1022,8 @@ model Order {
   // Mayoristas: datos del mail de confirmación, que sale recién con el pago o el comprobante.
   wholesaleEmailPayload       Json?     @map("wholesale_email_payload")
   customerConfirmationSentAt  DateTime? @map("customer_confirmation_sent_at")
+  // Versión nueva (/mayoristas-v2): modo de entrega (domicilio o expreso), DNI de quien recibe, expreso y destino final.
+  wholesaleDelivery           Json?     @map("wholesale_delivery")
   wholesaleCustomer               WholesaleCustomer?     @relation(fields: [wholesaleCustomerId], references: [id], onDelete: SetNull)
   referralCredit                  ReferralCredit?
   referralCreditUses              ReferralCreditUse[]

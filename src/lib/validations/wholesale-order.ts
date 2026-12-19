@@ -46,6 +46,19 @@ export const wholesaleDeliverySchema = z.object({
   reference: optional("Referencia", 200),
 });
 
+// Versión nueva (/mayoristas-v2): entrega en un expreso (transporte) que lleva el pedido al destino final.
+// El pedido va a la dirección del expreso con un remito con los datos del destino final.
+export const WHOLESALE_DELIVERY_MODES = ["HOME", "EXPRESO"] as const;
+
+export const wholesaleExpresoSchema = z.object({
+  name: required("el nombre del expreso", 120),
+  street: required("la dirección del expreso", 160),
+  city: required("la localidad del expreso", 120),
+  province: required("la provincia del expreso", 80),
+  postalCode: optional("CP del expreso", 12),
+  phone: optional("Teléfono del expreso", 40),
+});
+
 export const wholesaleOrderSchema = z.object({
   checkoutRequestKey: z.string().trim().min(8).max(100),
   remember: z.boolean().default(false),
@@ -76,12 +89,19 @@ export const wholesaleOrderSchema = z.object({
   ]),
   taxCondition: z.enum(TAX_CONDITIONS, { errorMap: () => ({ message: "Elegí tu condición frente al IVA." }) }),
   delivery: wholesaleDeliverySchema,
+  // Solo la versión nueva los manda; sin ellos el pedido es como siempre (entrega en el domicilio, sin DNI).
+  deliveryMode: z.enum(WHOLESALE_DELIVERY_MODES).optional(),
+  receiverDni: optional("DNI", 20),
+  expreso: wholesaleExpresoSchema.optional(),
   paymentMethod: z.enum(WHOLESALE_PAYMENT_METHODS, { errorMap: () => ({ message: "Elegí cómo vas a pagar." }) }),
   // Transportista elegido (solo con la integración logística prendida).
   shipping: shippingSelectionSchema.optional(),
   notes: optional("Comentarios", 1000),
   // Origen de la visita (UTM, referrer). Si llega mal formado se ignora: nunca frena el pedido.
   marketing: marketingSessionContextSchema.optional().catch(undefined),
+}).refine((input) => input.deliveryMode !== "EXPRESO" || Boolean(input.expreso), {
+  message: "Completá los datos del expreso.",
+  path: ["expreso"],
 });
 
 export type WholesaleOrderInput = z.infer<typeof wholesaleOrderSchema>;

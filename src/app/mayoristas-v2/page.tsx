@@ -274,7 +274,7 @@ export default async function WholesaleV2Page() {
             </Box>
           ) : null}
         </div>
-        <WholesaleOrderBar products={products} minDisplays={wholesaleSettings.minDisplays} />
+        <WholesaleOrderBar products={products} minDisplays={wholesaleSettings.minDisplays} cartHref="/mayoristas-v2/carrito" />
       </Section>
 
       {/* Perfiles */}
