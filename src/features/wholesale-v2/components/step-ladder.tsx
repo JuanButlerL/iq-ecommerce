@@ -75,13 +75,15 @@ function StepCard({
   const unitsLabel = isBulto && product.displays === 10 ? `Bulto de 10 displays · ${units.toLocaleString("es-AR")} barritas` : `${product.displays} display${product.displays === 1 ? "" : "s"} · ${units.toLocaleString("es-AR")} barritas`;
 
   return (
+    // Cada tarjeta usa las 10 filas de la grilla de la escalera (subgrid): foto, paso, título, composición, displays,
+    // etiqueta, precio, total, envío y botones quedan a la misma altura en todos los pasos aunque los textos midan distinto.
     <article
       className={cn(
-        "flex snap-start flex-col overflow-hidden rounded-[28px] border-[0.8px]",
+        "row-span-10 grid snap-start grid-rows-subgrid overflow-hidden rounded-[28px] border-[0.8px]",
         product.highlighted ? "border-[rgba(244,137,145,0.6)] bg-[#FFF3F4]" : "border-[rgba(244,137,145,0.45)] bg-white",
       )}
     >
-      <Link href={productHref(product.id)} className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-white p-3">
+      <Link href={productHref(product.id)} className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-white">
         {product.highlighted && !product.soldOut ? (
           <span className="absolute left-3.5 top-3.5 z-10 rounded-full bg-brand-pink px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-white">
             Más elegido
@@ -92,108 +94,113 @@ function StepCard({
           <img src={product.imageUrl} alt={product.imageAlt || product.name} className="h-full w-full object-contain" loading="lazy" />
         ) : null}
       </Link>
-      <div className="flex flex-1 flex-col gap-2.5 px-[18px] pb-5 pt-[18px]">
-        <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#E06A74]">
-          Paso {product.stepNumber}
-          {product.stepName ? ` · ${product.stepName}` : ""}
-        </p>
-        <h3 className="font-display text-[22px] font-normal leading-[1.2] text-brand-ink">{product.stepHeadline || product.name}</h3>
-        {product.subtitle ? <p className="whitespace-pre-line text-sm font-bold leading-normal text-brand-ink">{product.subtitle}</p> : null}
-        <p className="text-sm leading-normal text-brand-ink/80">{unitsLabel}</p>
-        <div className="mt-auto flex flex-col gap-1.5 pt-3">
-          {firstPurchase ? (
-            <span className="self-start rounded-full bg-[#FFF6F7] px-2.5 py-1 text-xs font-extrabold text-brand-ink/75">Pedido de prueba</span>
-          ) : saving > 0 ? (
-            <span className={cn("self-start rounded-full px-2.5 py-1 text-xs font-extrabold", isBest ? "bg-brand-ink text-white" : "bg-[#FFE3E6] text-[#B8414D]")}>
-              {isBest ? `${saving}% menos · mejor precio` : `${saving}% menos por barrita`}
-            </span>
-          ) : null}
-          <p className="flex items-baseline gap-1.5">
-            <span className="font-display text-[34px] leading-none text-brand-ink tabular-nums">{formatUnitPrice(perUnit)}</span>
-            <span className="text-[13px] font-bold text-brand-ink/70">por barrita</span>
-          </p>
-          <p className="text-xs font-semibold tracking-[0.06em] text-brand-ink/55 tabular-nums">
-            {formatArs(product.priceArs)} {isBulto && product.displays === 10 ? "por bulto" : "total"}
-          </p>
-          <div
-            className={cn(
-              "flex min-h-[66px] flex-col justify-center gap-[3px] rounded-xl px-2.5 py-2 text-xs leading-[1.4]",
-              product.highlighted ? "bg-white" : "bg-[#FFF6F7]",
-            )}
-          >
-            {shipping.lines.map((line) => {
-              const free = /gratis/i.test(line) || (shipping.kind !== "tiers" && shipping.kind !== "paid");
-              const [head, ...rest] = line.split(": ");
-              return free ? (
-                <span key={line} className="font-extrabold text-[#1F7A55]">
-                  {line}
-                </span>
-              ) : rest.length > 0 ? (
-                <span key={line} className="text-brand-ink/70">
-                  <b className="text-brand-ink">{head}:</b> {rest.join(": ")}
-                </span>
-              ) : (
-                <span key={line} className="text-brand-ink/55">
-                  {line}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-        <div className="flex flex-col gap-2 pt-1.5">
-          {product.soldOut ? (
-            <p className="flex min-h-11 items-center justify-center rounded-[14px] bg-brand-ink/5 text-sm font-extrabold text-brand-ink/50">Volvé pronto</p>
-          ) : blockedReason && quantity === 0 ? (
-            <p className="flex min-h-11 items-center justify-center rounded-[14px] bg-brand-ink/5 px-3 py-2 text-center text-xs font-bold leading-4 text-brand-ink/55">{blockedReason}</p>
-          ) : isCustom ? (
-            // La caja a elección se arma en su ficha, eligiendo los sabores.
-            <Link
-              href={productHref(product.id)}
-              className="flex min-h-11 items-center justify-center rounded-[14px] bg-brand-pink text-sm font-extrabold text-white transition hover:bg-[#ea737d]"
-            >
-              {quantity > 0 ? `${quantity} en el carrito · armar otra` : product.buttonLabel.trim() || "Armar mi caja →"}
-            </Link>
-          ) : quantity > 0 ? (
-            <div className="flex min-h-11 items-center justify-between rounded-[14px] border-[0.8px] border-brand-pink bg-white px-2">
-              <button
-                type="button"
-                aria-label={`Quitar uno de ${product.name}`}
-                onClick={() => setQuantity(product.id, quantity - 1)}
-                className="h-8 w-8 rounded-full text-lg font-bold text-brand-pink hover:bg-brand-pinkSoft"
-              >
-                −
-              </button>
-              <span className="text-sm font-extrabold text-brand-ink" aria-live="polite">
-                {quantity} en el carrito
+      <p className="px-[18px] pt-[18px] text-xs font-extrabold uppercase tracking-[0.2em] text-[#E06A74]">
+        Paso {product.stepNumber}
+        {product.stepName ? ` · ${product.stepName}` : ""}
+      </p>
+      <h3 className="px-[18px] pt-2 font-display text-[22px] font-normal leading-[1.2] text-brand-ink">{product.stepHeadline || product.name}</h3>
+      <p className="whitespace-pre-line px-[18px] pt-2 text-sm font-bold leading-normal text-brand-ink">{product.subtitle}</p>
+      <p className="px-[18px] pt-1 text-sm leading-normal text-brand-ink/80">{unitsLabel}</p>
+      <div className="flex items-end px-[18px] pt-4">
+        {firstPurchase ? (
+          <span className="rounded-full bg-[#FFF6F7] px-2.5 py-1 text-xs font-extrabold text-brand-ink/75">Pedido de prueba</span>
+        ) : saving > 0 ? (
+          <span className={cn("rounded-full px-2.5 py-1 text-xs font-extrabold", isBest ? "bg-brand-ink text-white" : "bg-[#FFE3E6] text-[#B8414D]")}>
+            {isBest ? `${saving}% menos · mejor precio` : `${saving}% menos por barrita`}
+          </span>
+        ) : (
+          // Sin etiqueta, igual ocupa su lugar para que el precio quede a la misma altura que en los otros pasos.
+          <span aria-hidden="true" className="py-1 text-xs">
+            &nbsp;
+          </span>
+        )}
+      </div>
+      <p className="flex items-baseline gap-1.5 px-[18px] pt-2">
+        <span className="font-display text-[34px] leading-none text-brand-ink tabular-nums">{formatUnitPrice(perUnit)}</span>
+        <span className="text-[13px] font-bold text-brand-ink/70">por barrita</span>
+      </p>
+      <p className="px-[18px] pt-1.5 text-xs font-semibold tracking-[0.06em] text-brand-ink/55 tabular-nums">
+        {formatArs(product.priceArs)} {isBulto && product.displays === 10 ? "por bulto" : "total"}
+      </p>
+      <div className="px-[18px] pt-2.5">
+        <div
+          className={cn(
+            "flex h-full min-h-[66px] flex-col justify-center gap-[3px] rounded-xl px-2.5 py-2 text-xs leading-[1.4]",
+            product.highlighted ? "bg-white" : "bg-[#FFF6F7]",
+          )}
+        >
+          {shipping.lines.map((line) => {
+            const free = /gratis/i.test(line) || (shipping.kind !== "tiers" && shipping.kind !== "paid");
+            const [head, ...rest] = line.split(": ");
+            return free ? (
+              <span key={line} className="font-extrabold text-[#1F7A55]">
+                {line}
               </span>
-              <button
-                type="button"
-                aria-label={`Sumar uno de ${product.name}`}
-                onClick={add}
-                disabled={quantity >= maxQuantity}
-                className="h-8 w-8 rounded-full text-lg font-bold text-brand-pink hover:bg-brand-pinkSoft disabled:opacity-30"
-              >
-                +
-              </button>
-            </div>
-          ) : (
+            ) : rest.length > 0 ? (
+              <span key={line} className="text-brand-ink/70">
+                <b className="text-brand-ink">{head}:</b> {rest.join(": ")}
+              </span>
+            ) : (
+              <span key={line} className="text-brand-ink/55">
+                {line}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex flex-col gap-2 px-[18px] pb-5 pt-3">
+        {product.soldOut ? (
+          <p className="flex min-h-11 items-center justify-center rounded-[14px] bg-brand-ink/5 text-sm font-extrabold text-brand-ink/50">Volvé pronto</p>
+        ) : blockedReason && quantity === 0 ? (
+          <p className="flex min-h-11 items-center justify-center rounded-[14px] bg-brand-ink/5 px-3 py-2 text-center text-xs font-bold leading-4 text-brand-ink/55">{blockedReason}</p>
+        ) : isCustom ? (
+          // La caja a elección se arma en su ficha, eligiendo los sabores.
+          <Link
+            href={productHref(product.id)}
+            className="flex min-h-11 items-center justify-center rounded-[14px] bg-brand-pink text-sm font-extrabold text-white transition hover:bg-[#ea737d]"
+          >
+            {quantity > 0 ? `${quantity} en el carrito · armar otra` : product.buttonLabel.trim() || "Armar mi caja →"}
+          </Link>
+        ) : quantity > 0 ? (
+          <div className="flex min-h-11 items-center justify-between rounded-[14px] border-[0.8px] border-brand-pink bg-white px-2">
             <button
               type="button"
-              onClick={add}
-              className="flex min-h-11 items-center justify-center rounded-[14px] bg-brand-pink text-sm font-extrabold text-white transition hover:bg-[#ea737d]"
+              aria-label={`Quitar uno de ${product.name}`}
+              onClick={() => setQuantity(product.id, quantity - 1)}
+              className="h-8 w-8 rounded-full text-lg font-bold text-brand-pink hover:bg-brand-pinkSoft"
             >
-              {added ? "¡Agregado!" : product.buttonLabel.trim() || "Agregar al carrito"}
+              −
             </button>
-          )}
-          {isCustom ? null : (
-            <Link
-              href={productHref(product.id)}
-              className="flex min-h-11 items-center justify-center rounded-[14px] border-[0.8px] border-brand-pink text-sm font-extrabold text-[#E06A74] transition hover:bg-[#fff6f7]"
+            <span className="text-sm font-extrabold text-brand-ink" aria-live="polite">
+              {quantity} en el carrito
+            </span>
+            <button
+              type="button"
+              aria-label={`Sumar uno de ${product.name}`}
+              onClick={add}
+              disabled={quantity >= maxQuantity}
+              className="h-8 w-8 rounded-full text-lg font-bold text-brand-pink hover:bg-brand-pinkSoft disabled:opacity-30"
             >
-              {product.linkLabel.trim() || "Ver producto →"}
-            </Link>
-          )}
-        </div>
+              +
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={add}
+            className="flex min-h-11 items-center justify-center rounded-[14px] bg-brand-pink text-sm font-extrabold text-white transition hover:bg-[#ea737d]"
+          >
+            {added ? "¡Agregado!" : product.buttonLabel.trim() || "Agregar al carrito"}
+          </button>
+        )}
+        {isCustom ? null : (
+          <Link
+            href={productHref(product.id)}
+            className="flex min-h-11 items-center justify-center rounded-[14px] border-[0.8px] border-brand-pink text-sm font-extrabold text-[#E06A74] transition hover:bg-[#fff6f7]"
+          >
+            {product.linkLabel.trim() || "Ver producto →"}
+          </Link>
+        )}
       </div>
     </article>
   );
@@ -224,7 +231,10 @@ export function WholesaleV2StepLadder({ steps, freeShippingFromArs = null }: { s
     <div>
       {/* Como el diseño de Nico: todos los pasos en una fila; si no entran, scroll lateral. */}
       <div className="-mx-5 snap-x snap-mandatory scroll-px-5 overflow-x-auto px-5 pb-2 pt-4 [scrollbar-width:thin]">
-        <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(220px, 1fr))`, minWidth: `${steps.length * 224}px` }}>
+        <div
+          className="grid gap-x-4 gap-y-0"
+          style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(min(78vw, 270px), 1fr))`, gridTemplateRows: "repeat(10, auto)" }}
+        >
           {steps.map((step) => (
             <StepCard
               key={step.id}
