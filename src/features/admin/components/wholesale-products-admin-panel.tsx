@@ -18,6 +18,8 @@ import {
   shortProductName,
   type WholesaleKind,
 } from "@/features/wholesale/bundles";
+import { WholesaleMediaEditor } from "@/features/wholesale-v2/components/media-editor";
+import type { WholesaleMediaItem } from "@/features/wholesale-v2/media";
 import { describeShippingTiers, type ShippingTier } from "@/features/wholesale-v2/shipping-tiers";
 import { cn } from "@/lib/utils/cn";
 import { formatArs } from "@/lib/utils/currency";
@@ -48,6 +50,8 @@ type WholesaleProductItem = {
   stepHeadline: string;
   firstPurchaseOnly: boolean;
   shippingTiers: ShippingTier[];
+  media: WholesaleMediaItem[];
+  imageFit: "contain" | "cover";
 };
 
 type RetailProduct = { id: string; name: string; priceArs: number };
@@ -222,6 +226,8 @@ function ProductRow({
           stepHeadline: values.stepHeadline,
           firstPurchaseOnly: values.firstPurchaseOnly,
           shippingTiers: cleanTiers,
+          media: values.media,
+          imageFit: values.imageFit,
         }),
       });
       if (failure) {
@@ -450,6 +456,16 @@ function ProductRow({
           />
         </div>
         <p className="mt-1 text-xs text-brand-ink/50">Sin número de paso, el producto va en “Otras opciones”, debajo de la escalera.</p>
+        <div className="mt-4 space-y-2">
+          <p className="text-sm font-bold text-brand-ink">Fotos y videos de la publicación</p>
+          <p className="text-xs text-brand-ink/55">Van después de la foto principal: en la tarjeta y en la ficha se pasan deslizando.</p>
+          <Checkbox
+            label="La foto llena todo el recuadro de la tarjeta (recorta un poco los bordes; ideal si la foto tiene mucho margen blanco)"
+            checked={values.imageFit === "cover"}
+            onChange={(event) => set("imageFit", event.target.checked ? "cover" : "contain")}
+          />
+          <WholesaleMediaEditor value={values.media} onChange={(media) => set("media", media)} />
+        </div>
         {values.kind === "FIXED" && displays > 0 && units > 0 ? (
           <label className="mt-3 grid max-w-sm gap-1.5 text-sm font-bold text-brand-ink">
             Precio por barrita (ARS)
@@ -640,7 +656,7 @@ export function WholesaleProductsAdminPanel({ products, retailProducts, minDispl
       <div className={cn("space-y-4", busy && "pointer-events-none opacity-60")}>
         {products.map((product, index) => (
           <ProductRow
-            key={`${product.id}-${product.name}-${product.priceArs}-${product.active}-${product.soldOut}-${product.highlighted}-${product.kind}-${product.boxDisplays}-${product.v2Only}-${product.stepNumber}-${product.firstPurchaseOnly}-${JSON.stringify(product.shippingTiers)}-${product.components
+            key={`${product.id}-${product.name}-${product.priceArs}-${product.active}-${product.soldOut}-${product.highlighted}-${product.kind}-${product.boxDisplays}-${product.v2Only}-${product.stepNumber}-${product.firstPurchaseOnly}-${JSON.stringify(product.shippingTiers)}-${product.imageFit}-${JSON.stringify(product.media)}-${product.components
               .map((component) => `${component.productId}:${component.quantity}`)
               .join(",")}`}
             product={product}

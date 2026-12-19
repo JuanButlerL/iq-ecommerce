@@ -48,6 +48,22 @@ export const wholesaleProductSchema = z
       .transform((tiers) =>
         tiers === undefined ? undefined : [...new Map(tiers.map((tier) => [tier.fromUnits, tier])).values()].sort((a, b) => a.fromUnits - b.fromUnits),
       ),
+    media: z
+      .array(
+        z.object({
+          type: z.enum(["image", "video"]),
+          url: z
+            .string()
+            .trim()
+            .min(1)
+            .max(500)
+            // Subidos desde el admin (ruta propia o del bucket) o un link de YouTube / Vimeo.
+            .refine((url) => url.startsWith("/") || /^https:\/\//.test(url), "Fotos y videos: el link tiene que empezar con https://."),
+        }),
+      )
+      .max(12, "Fotos y videos: hasta 12 por publicación.")
+      .optional(),
+    imageFit: z.enum(["contain", "cover"]).optional(),
     kind: z.enum(["FIXED", "CUSTOM"]),
     boxDisplays: z
       .number({ invalid_type_error: "Displays por caja: tiene que ser un número." })

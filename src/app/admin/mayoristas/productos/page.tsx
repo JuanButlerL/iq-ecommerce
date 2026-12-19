@@ -1,4 +1,5 @@
 import { WholesaleProductsAdminPanel } from "@/features/admin/components/wholesale-products-admin-panel";
+import { parseWholesaleMedia } from "@/features/wholesale-v2/media";
 import { parseShippingTiers } from "@/features/wholesale-v2/shipping-tiers";
 import { getAdminWholesaleProducts } from "@/features/wholesale/products";
 import { getWholesaleSettings } from "@/features/wholesale/settings";
@@ -42,6 +43,8 @@ export default async function AdminWholesaleProductsPage() {
         stepHeadline: product.stepHeadline,
         firstPurchaseOnly: product.firstPurchaseOnly,
         shippingTiers: parseShippingTiers(product.shippingTiers),
+        media: parseWholesaleMedia(product.media),
+        imageFit: product.imageFit === "cover" ? ("cover" as const) : ("contain" as const),
       }))}
     />
   );

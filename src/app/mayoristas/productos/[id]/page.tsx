@@ -9,6 +9,7 @@ import { hasWholesaleAccess } from "@/features/wholesale/access";
 import { WholesaleOrderBar, WholesaleProductGrid } from "@/features/wholesale/components/wholesale-product-grid";
 import { WholesalePurchasePanel } from "@/features/wholesale/components/wholesale-purchase-panel";
 import { resolveWholesaleTexts, shortProductName } from "@/features/wholesale/bundles";
+import { WholesaleMediaCarousel } from "@/features/wholesale-v2/components/media-carousel";
 import { WholesaleBoxBuilder } from "@/features/wholesale/components/wholesale-box-builder";
 import { getPublicWholesaleProducts, toWholesaleSaleProduct } from "@/features/wholesale/products";
 import { getWholesaleContent } from "@/features/wholesale/queries";
@@ -66,12 +67,22 @@ export default async function WholesaleProductPage({ params }: { params: Promise
         }}
       />
       <div className="grid gap-10 lg:grid-cols-[1fr_0.85fr]">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] bg-white shadow-card">
-          {product.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- misma imagen que la tarjeta del listado.
-            <img src={product.imageUrl} alt={product.imageAlt || product.name} className="absolute inset-0 h-full w-full object-contain" />
-          ) : null}
-        </div>
+        {product.media?.length || product.imageFit === "cover" ? (
+          <WholesaleMediaCarousel
+            imageUrl={product.imageUrl}
+            imageAlt={product.imageAlt || product.name}
+            media={product.media}
+            imageFit={product.imageFit}
+            className="aspect-[4/3] rounded-[2rem] shadow-card"
+          />
+        ) : (
+          <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] bg-white shadow-card">
+            {product.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- misma imagen que la tarjeta del listado.
+              <img src={product.imageUrl} alt={product.imageAlt || product.name} className="absolute inset-0 h-full w-full object-contain" />
+            ) : null}
+          </div>
+        )}
         <div className="space-y-6">
           <div className="space-y-3">
             <Link href="/mayoristas#productos" className="text-sm font-extrabold uppercase tracking-[0.18em] text-brand-pink">

@@ -251,6 +251,9 @@ export type WholesaleSaleProduct = {
   components: WholesaleComponent[];
   // Pedido de prueba de la versión nueva: va solo y no exige el mínimo. Opcional: los productos de siempre no lo traen.
   firstPurchaseOnly?: boolean;
+  // Versión nueva: fotos y videos extra y cómo entra la foto en la tarjeta.
+  media?: { type: "image" | "video"; url: string }[];
+  imageFit?: "contain" | "cover";
 };
 
 export type WholesaleCartLine<P extends WholesaleSaleProduct = WholesaleSaleProduct> = {

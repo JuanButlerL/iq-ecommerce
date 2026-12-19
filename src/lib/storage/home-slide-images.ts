@@ -11,6 +11,9 @@ const extensionByMimeType: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/quicktime": "mov",
 };
 
 export async function uploadHomeSlideImage(file: File): Promise<UploadResult> {
@@ -19,6 +22,11 @@ export async function uploadHomeSlideImage(file: File): Promise<UploadResult> {
 
 // Same public bucket as product images, under its own folder.
 export async function uploadContentImage(folder: string, file: File): Promise<UploadResult> {
+  return uploadContentFile(folder, file);
+}
+
+// Cualquier archivo público (imágenes y videos): el tipo ya lo valida cada ruta de subida.
+export async function uploadContentFile(folder: string, file: File): Promise<UploadResult> {
   if (!env.hasSupabaseAdmin) {
     return writeLocalUpload(folder, "general", file);
   }

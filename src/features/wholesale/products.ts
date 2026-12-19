@@ -3,6 +3,7 @@ import { cache } from "react";
 
 import type { Prisma } from "@prisma/client";
 
+import { parseWholesaleMedia } from "@/features/wholesale-v2/media";
 import { WHOLESALE_MAX_BOX_DISPLAYS, displaysPerUnit, isSingleDisplay, type WholesaleSaleProduct } from "@/features/wholesale/bundles";
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/errors/app-error";
@@ -77,6 +78,8 @@ export function toWholesaleSaleProduct(product: PublicWholesaleProduct): Wholesa
     displays: product.displays,
     components: product.components,
     firstPurchaseOnly: product.firstPurchaseOnly,
+    media: parseWholesaleMedia(product.media),
+    imageFit: product.imageFit === "cover" ? "cover" : "contain",
   };
 }
 

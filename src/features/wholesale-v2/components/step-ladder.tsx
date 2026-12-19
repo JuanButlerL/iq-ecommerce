@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils/cn";
 import { formatArs } from "@/lib/utils/currency";
 import { describeShippingTiers, type ShippingTier } from "@/features/wholesale-v2/shipping-tiers";
 import type { V2Product } from "@/features/wholesale-v2/components/product-cards";
+import { WholesaleMediaCarousel } from "@/features/wholesale-v2/components/media-carousel";
 
 export type V2StepProduct = V2Product & {
   stepNumber: number;
@@ -83,17 +84,20 @@ function StepCard({
         product.highlighted ? "border-[rgba(244,137,145,0.6)] bg-[#FFF3F4]" : "border-[rgba(244,137,145,0.45)] bg-white",
       )}
     >
-      <Link href={productHref(product.id)} className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-white">
+      <WholesaleMediaCarousel
+        imageUrl={product.imageUrl}
+        imageAlt={product.imageAlt || product.name}
+        media={product.media}
+        imageFit={product.imageFit}
+        href={productHref(product.id)}
+        className="aspect-[4/3]"
+      >
         {product.highlighted && !product.soldOut ? (
-          <span className="absolute left-3.5 top-3.5 z-10 rounded-full bg-brand-pink px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-white">
+          <span className="pointer-events-none absolute left-3.5 top-3.5 z-10 rounded-full bg-brand-pink px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-white">
             Más elegido
           </span>
         ) : null}
-        {product.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- la foto sale del admin mayorista.
-          <img src={product.imageUrl} alt={product.imageAlt || product.name} className="h-full w-full object-contain" loading="lazy" />
-        ) : null}
-      </Link>
+      </WholesaleMediaCarousel>
       <p className="px-[18px] pt-[18px] text-xs font-extrabold uppercase tracking-[0.2em] text-[#E06A74]">
         Paso {product.stepNumber}
         {product.stepName ? ` · ${product.stepName}` : ""}
