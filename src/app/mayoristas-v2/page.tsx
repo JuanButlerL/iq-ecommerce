@@ -111,7 +111,7 @@ export default async function WholesaleV2Page() {
     }));
   const stepIds = new Set(steps.map((step) => step.id));
   const otherProducts = products.filter((product) => !stepIds.has(product.id));
-  const trialIds = products.filter((product) => product.firstPurchaseOnly).map((product) => product.id);
+  const trialIds = products.filter((product) => product.goesAlone).map((product) => product.id);
   const tiers = buildWholesaleTiers(products.filter((product) => !product.firstPurchaseOnly), wholesaleSettings.minDisplays);
   const bultoDisplays = tiers?.bultoDisplays ?? wholesaleSettings.minDisplays;
   const unitsPerDisplay = tiers?.unitsPerDisplay ?? 12;

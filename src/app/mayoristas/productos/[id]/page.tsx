@@ -8,7 +8,7 @@ import { ProductPrice } from "@/features/catalog/components/product-price";
 import { hasWholesaleAccess } from "@/features/wholesale/access";
 import { WholesaleOrderBar, WholesaleProductGrid } from "@/features/wholesale/components/wholesale-product-grid";
 import { WholesalePurchasePanel } from "@/features/wholesale/components/wholesale-purchase-panel";
-import { buildWholesaleStepMap, resolveWholesaleTexts, shortProductName } from "@/features/wholesale/bundles";
+import { buildWholesaleCartRules, resolveWholesaleTexts, shortProductName } from "@/features/wholesale/bundles";
 import { WholesaleMediaCarousel } from "@/features/wholesale-v2/components/media-carousel";
 import { WholesaleBoxBuilder } from "@/features/wholesale/components/wholesale-box-builder";
 import { getPublicWholesaleProducts, toWholesaleSaleProduct } from "@/features/wholesale/products";
@@ -46,7 +46,7 @@ export default async function WholesaleProductPage({ params }: { params: Promise
   const v2OnlyIds = new Set(wholesaleProducts.filter((item) => item.v2Only).map((item) => item.id));
   const others = products.filter((item) => item.id !== product.id && !v2OnlyIds.has(item.id));
   // Es un paso de la escalera por pedido: los botones de agregar lo respetan.
-  const stepMap = buildWholesaleStepMap(products);
+  const stepMap = buildWholesaleCartRules(products);
   const isTrial = Boolean(product.firstPurchaseOnly);
   const unitPrice = formatArs(Math.round(product.priceArs / Math.max(1, product.unitsPerDisplay * product.displays)));
   const isSingle = product.kind === "FIXED" && product.displays === 1;

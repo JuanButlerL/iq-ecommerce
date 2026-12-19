@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ShoppingCart } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { HomeProductsScroller } from "@/features/catalog/components/home-products-scroller";
 import { HOME_PRODUCTS_GRID_LIMIT } from "@/features/catalog/lib/home-products";
@@ -13,7 +13,7 @@ import { trackWholesaleAddToCart } from "@/lib/integrations/wholesale-commerce-t
 import { cn } from "@/lib/utils/cn";
 import { formatArs } from "@/lib/utils/currency";
 import { getWholesaleProductTheme, type WholesaleProductTheme } from "@/features/wholesale/product-theme";
-import { buildWholesaleStepMap, resolveCartLines, resolveWholesaleTexts, stepConflictMessage, wholesaleStepConflict, type WholesaleProductTextOverrides, type WholesaleSaleProduct } from "@/features/wholesale/bundles";
+import { buildWholesaleCartRules, resolveCartLines, resolveWholesaleTexts, wholesaleAddBlockReason, type WholesaleCartRules, type WholesaleProductTextOverrides, type WholesaleSaleProduct } from "@/features/wholesale/bundles";
 
 export type WholesaleGridProduct = WholesaleSaleProduct & {
   // Colores del producto de la tienda vinculado; sin vínculo se usan los del sabor.
@@ -24,16 +24,16 @@ export function wholesaleProductHref(id: string) {
   return `/mayoristas/productos/${id}`;
 }
 
-type StepMap = Record<string, number>;
+type StepMap = WholesaleCartRules;
 
 function WholesaleProductCardActions({ product, accent, texts, stepMap }: { product: WholesaleGridProduct; accent: string; texts: WholesaleProductTextOverrides; stepMap: StepMap }) {
   const { items } = useHydratedWholesaleCart();
   // Es un paso de la escalera por pedido: con otro paso en el carrito, este no se suma.
-  const conflict = wholesaleStepConflict(product.id, stepMap, items.map((item) => item.productId));
-  if (conflict != null && !items.some((item) => item.productId === product.id)) {
+  const blocked = wholesaleAddBlockReason(product.id, stepMap, items.map((item) => item.productId));
+  if (blocked && !items.some((item) => item.productId === product.id)) {
     return (
       <p className="flex min-h-11 items-center justify-center rounded-[0.9rem] bg-brand-ink/5 px-3 py-2 text-center text-xs font-bold leading-4 text-brand-ink/55">
-        {stepConflictMessage(conflict)}
+        {blocked}
       </p>
     );
   }
@@ -149,7 +149,7 @@ function WholesaleProductCard({ product, inScroller, stepMap }: { product: Whole
 }
 
 export function WholesaleProductGrid({ products, minDisplays, stepMap }: { products: WholesaleGridProduct[]; minDisplays: number; stepMap?: StepMap }) {
-  const map = stepMap ?? buildWholesaleStepMap(products);
+  const map = stepMap ?? buildWholesaleCartRules(products);
   return (
     <>
       <HomeProductsScroller itemCount={products.length}>
@@ -179,9 +179,26 @@ export function WholesaleOrderBar({
   const lines = resolveCartLines(items, products).filter((line) => !line.problem);
   const displays = lines.reduce((sum, line) => sum + line.displays, 0);
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotalArs, 0);
-  // El pedido de prueba (solo primera compra) va solo y no tiene mínimo.
-  const isTrialOrder = lines.length === 1 && Boolean(lines[0]!.product.firstPurchaseOnly);
+  // El Paso 1 / pedido de prueba va solo y no tiene mínimo.
+  const isTrialOrder = lines.length === 1 && Boolean(lines[0]!.product.goesAlone);
   const missing = isTrialOrder ? 0 : Math.max(0, minDisplays - displays);
+  const barRef = useRef<HTMLDivElement>(null);
+
+  // Con la barra a la vista, el botón flotante de WhatsApp sube y queda arriba de ella (no se pisan).
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const root = document.documentElement;
+    const update = () => root.style.setProperty("--order-bar-h", `${bar.offsetHeight}px`);
+    update();
+    root.classList.add("has-order-bar");
+    const observer = new ResizeObserver(update);
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.classList.remove("has-order-bar");
+    };
+  }, [displays]);
 
   if (displays === 0) {
     return null;
@@ -191,9 +208,8 @@ export function WholesaleOrderBar({
     <>
       {/* Espacio para que la barra fija no tape el final de la página. */}
       <div aria-hidden="true" className="h-24" />
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-brand-ink/10 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(44,34,65,0.08)] backdrop-blur">
-        {/* Margen derecho para no quedar debajo del botón flotante de WhatsApp. */}
-        <div className="mx-auto flex max-w-[1080px] items-center justify-between gap-3 pr-[4.5rem] xl:pr-0">
+      <div ref={barRef} className="fixed inset-x-0 bottom-0 z-40 border-t border-brand-ink/10 bg-white/95 px-4 py-3 shadow-[0_-8px_24px_rgba(44,34,65,0.08)] backdrop-blur">
+        <div className="mx-auto flex max-w-[1080px] items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-extrabold tabular-nums text-brand-ink">
               {displays} display{displays === 1 ? "" : "s"} · {formatArs(subtotal)}

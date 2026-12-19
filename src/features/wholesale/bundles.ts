@@ -24,24 +24,43 @@ export function wholesaleStepNumber(product: { name: string; stepNumber?: number
   return fromName ? Number(fromName[1]) : null;
 }
 
-// Es UN paso por pedido. Devuelve el número del otro paso que ya está en el carrito, o null si se puede sumar.
-export function wholesaleStepConflict(productId: string, stepById: Record<string, number>, cartProductIds: string[]) {
-  if (stepById[productId] == null) return null;
-  const other = cartProductIds.find((id) => id !== productId && stepById[id] != null);
-  return other ? stepById[other]! : null;
+// El Paso 1 (y el pedido de prueba) va solo en el pedido: sin otros pasos ni otros productos.
+export function wholesaleGoesAlone(product: { name: string; stepNumber?: number | null; firstPurchaseOnly?: boolean }) {
+  return Boolean(product.firstPurchaseOnly) || wholesaleStepNumber(product) === 1;
 }
 
-export function buildWholesaleStepMap(products: { id: string; name: string; stepNumber?: number | null }[]) {
-  return Object.fromEntries(
-    products.flatMap((product) => {
-      const step = wholesaleStepNumber(product);
-      return step == null ? [] : [[product.id, step] as const];
-    }),
-  ) as Record<string, number>;
+// Reglas del carrito que necesitan los botones de agregar: qué productos son pasos y cuáles van solos.
+export type WholesaleCartRules = { steps: Record<string, number>; alone: string[] };
+
+export function buildWholesaleCartRules(products: { id: string; name: string; stepNumber?: number | null; firstPurchaseOnly?: boolean }[]): WholesaleCartRules {
+  const steps: Record<string, number> = {};
+  const alone: string[] = [];
+  for (const product of products) {
+    const step = wholesaleStepNumber(product);
+    if (step != null) steps[product.id] = step;
+    if (wholesaleGoesAlone(product)) alone.push(product.id);
+  }
+  return { steps, alone };
 }
 
-export function stepConflictMessage(step: number) {
-  return `Ya elegiste el Paso ${step}. Es un paso por pedido: quitalo del carrito para cambiar.`;
+// Por qué no se puede sumar este producto con lo que ya hay en el carrito (o null si se puede).
+export function wholesaleAddBlockReason(productId: string, rules: WholesaleCartRules, cartProductIds: string[]) {
+  const others = cartProductIds.filter((id) => id !== productId);
+  if (others.length === 0) return null;
+  const aloneInCart = others.find((id) => rules.alone.includes(id));
+  if (aloneInCart) {
+    const step = rules.steps[aloneInCart];
+    return `${step != null ? `El Paso ${step}` : "El pedido de prueba"} va solo en el pedido: quitalo del carrito para sumar otra cosa.`;
+  }
+  if (rules.alone.includes(productId)) {
+    const step = rules.steps[productId];
+    return `${step != null ? `El Paso ${step}` : "Este pedido de prueba"} va solo: vaciá el carrito para elegirlo.`;
+  }
+  if (rules.steps[productId] != null) {
+    const otherStep = others.find((id) => rules.steps[id] != null);
+    if (otherStep) return `Ya elegiste el Paso ${rules.steps[otherStep]}. Es un paso por pedido: quitalo del carrito para cambiar.`;
+  }
+  return null;
 }
 
 // "Caja Barritas Cacao x 12 unidades" → "Cacao". Para mostrar composiciones cortas y claras.
@@ -289,6 +308,8 @@ export type WholesaleSaleProduct = {
   firstPurchaseOnly?: boolean;
   // Número de paso de la escalera (null si no es un paso). Es un paso por pedido.
   stepNumber?: number | null;
+  // Va solo en el pedido (Paso 1 / pedido de prueba): sin otros productos y sin pedido mínimo.
+  goesAlone?: boolean;
   // Máximo de unidades por pedido (el Paso 1 y el pedido de prueba van de a uno). Sin valor, no hay tope.
   maxPerOrder?: number;
   // Versión nueva: fotos y videos extra y cómo entra la foto en la tarjeta.
@@ -355,6 +376,15 @@ export function resolveCartLines<P extends WholesaleSaleProduct>(
       lineTotalArs: product.priceArs * item.quantity,
       problem,
     });
+  }
+
+  // El Paso 1 (o el pedido de prueba) va solo: si se coló algo más, eso queda marcado y no entra.
+  const aloneLine = lines.find((line) => !line.problem && line.product.goesAlone);
+  if (aloneLine && lines.length > 1) {
+    const label = aloneLine.product.stepNumber != null ? `El Paso ${aloneLine.product.stepNumber}` : "El pedido de prueba";
+    for (const line of lines) {
+      if (line !== aloneLine && !line.problem) line.problem = `${label} va solo en el pedido: sacá uno de los dos`;
+    }
   }
 
   return lines;

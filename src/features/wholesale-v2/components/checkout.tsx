@@ -333,13 +333,22 @@ export function WholesaleV2Checkout({ products, settings, shippingRule, business
   const availableLines = lines.filter((line) => !line.problem);
   // Para sumar de un toque solo sirven los de composición fija; la caja a elección se arma en su ficha.
   // Con un paso de la escalera en el pedido no se sugieren otros pasos: es uno por pedido.
+  // Con el Paso 1 (va solo) no se sugiere nada.
   const hasStep = availableLines.some((line) => line.product.stepNumber != null);
-  const suggestedProducts = products.filter(
-    (product) => !product.soldOut && product.kind === "FIXED" && !items.some((item) => item.key === product.id) && !(hasStep && product.stepNumber != null),
-  );
+  const hasAlone = availableLines.some((line) => line.product.goesAlone);
+  const suggestedProducts = hasAlone
+    ? []
+    : products.filter(
+        (product) =>
+          !product.soldOut &&
+          product.kind === "FIXED" &&
+          !items.some((item) => item.key === product.id) &&
+          !(hasStep && product.stepNumber != null) &&
+          !(availableLines.length > 0 && product.goesAlone),
+      );
   const displays = availableLines.reduce((sum, line) => sum + line.displays, 0);
   // Un pedido de prueba (producto "solo primera compra", va solo) no exige el mínimo: el servidor lo valida igual.
-  const isTrialOrder = availableLines.length === 1 && Boolean(availableLines[0]!.product.firstPurchaseOnly);
+  const isTrialOrder = availableLines.length === 1 && Boolean(availableLines[0]!.product.goesAlone);
   const missing = isTrialOrder ? 0 : Math.max(0, settings.minDisplays - displays);
   const subtotalArs = availableLines.reduce((sum, line) => sum + line.lineTotalArs, 0);
 
@@ -1433,22 +1442,17 @@ function IdentifyFields({
           </button>
         ) : null}
       </div>
-      {stage === "email" ? <p className="text-xs text-brand-ink/55">Si ya nos compraste, precargamos tus datos.</p> : null}
-
       <label className="group flex w-fit cursor-pointer items-start gap-2 text-left focus-within:outline-none focus-within:ring-2 focus-within:ring-brand-pink focus-within:ring-offset-2">
         <input type="checkbox" className="peer sr-only" checked={remember} onChange={(event) => onRemember(event.target.checked)} />
         <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border border-brand-ink/30 bg-white text-white transition-colors peer-checked:border-brand-pink peer-checked:bg-brand-pink">
           <CheckCircle2 className={cn("h-3 w-3 transition-opacity", remember ? "opacity-100" : "opacity-0")} />
         </span>
-        <span>
-          <span className="block text-sm font-semibold text-brand-ink/70">Acepto que guarden mis datos para futuras compras</span>
-          <span className="mt-0.5 block text-xs text-brand-ink/55">Recordamos tu empresa y dirección en este navegador, así no tenés que volver a validarte.</span>
-        </span>
+        <span className="text-sm font-semibold text-brand-ink/70">Recordarme en este dispositivo</span>
       </label>
 
       {stage === "cuit" ? (
         <>
-          <p className="text-sm text-brand-ink/70">Ya tenemos una cuenta con ese email. Para ver tus datos en este dispositivo, confirmá el CUIT del negocio.</p>
+          <p className="text-sm text-brand-ink/70">Ya compraste con este email. Confirmá tu CUIT para seguir.</p>
           <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
             <Field label="CUIT *" htmlFor="w-verify-cuit" error={cuitError}>
               <Input
@@ -1469,7 +1473,6 @@ function IdentifyFields({
               {busy ? "Verificando…" : "Confirmar"}
             </button>
           </div>
-          <p className="text-xs text-brand-ink/55">Lo pedimos una sola vez: este navegador queda recordado por 90 días.</p>
         </>
       ) : null}
 

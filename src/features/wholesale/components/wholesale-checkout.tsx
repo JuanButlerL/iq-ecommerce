@@ -310,13 +310,22 @@ export function WholesaleCheckout({ products, settings, shippingRule, businessTy
   const availableLines = lines.filter((line) => !line.problem);
   // Para sumar de un toque solo sirven los de composición fija; la caja a elección se arma en su ficha.
   // Con un paso de la escalera en el pedido no se sugieren otros pasos: es uno por pedido.
+  // Con el Paso 1 (va solo) no se sugiere nada.
   const hasStep = availableLines.some((line) => line.product.stepNumber != null);
-  const suggestedProducts = products.filter(
-    (product) => !product.soldOut && product.kind === "FIXED" && !items.some((item) => item.key === product.id) && !(hasStep && product.stepNumber != null),
-  );
+  const hasAlone = availableLines.some((line) => line.product.goesAlone);
+  const suggestedProducts = hasAlone
+    ? []
+    : products.filter(
+        (product) =>
+          !product.soldOut &&
+          product.kind === "FIXED" &&
+          !items.some((item) => item.key === product.id) &&
+          !(hasStep && product.stepNumber != null) &&
+          !(availableLines.length > 0 && product.goesAlone),
+      );
   const displays = availableLines.reduce((sum, line) => sum + line.displays, 0);
   // Un pedido de prueba (producto "solo primera compra", va solo) no exige el mínimo: el servidor lo valida igual.
-  const isTrialOrder = availableLines.length === 1 && Boolean(availableLines[0]!.product.firstPurchaseOnly);
+  const isTrialOrder = availableLines.length === 1 && Boolean(availableLines[0]!.product.goesAlone);
   const missing = isTrialOrder ? 0 : Math.max(0, settings.minDisplays - displays);
   const subtotalArs = availableLines.reduce((sum, line) => sum + line.lineTotalArs, 0);
 

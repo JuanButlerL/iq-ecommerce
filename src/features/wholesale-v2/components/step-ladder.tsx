@@ -229,7 +229,7 @@ function TruckIcon() {
 // (solo primera compra) además va solo, sin otros productos.
 export function WholesaleV2StepLadder({ steps, freeShippingFromArs = null }: { steps: V2StepProduct[]; freeShippingFromArs?: number | null }) {
   const { items } = useHydratedWholesaleCart();
-  const trialIds = new Set(steps.filter((step) => step.firstPurchaseOnly).map((step) => step.id));
+  const trialIds = new Set(steps.filter((step) => step.goesAlone || step.firstPurchaseOnly).map((step) => step.id));
   const stepInCart = steps.find((step) => items.some((item) => item.productId === step.id)) ?? null;
   const cartHasNonSteps = items.some((item) => !steps.some((step) => step.id === item.productId));
   const base = steps[0] ? perUnitPrice(steps[0]) : 0;
@@ -240,7 +240,7 @@ export function WholesaleV2StepLadder({ steps, freeShippingFromArs = null }: { s
       return `Ya elegiste el Paso ${stepInCart.stepNumber}. Es un paso por pedido: quitalo del carrito para cambiar.`;
     }
     if (trialIds.has(step.id) && cartHasNonSteps) {
-      return "Este paso es para tu primera compra y va solo: vaciá el carrito para elegirlo.";
+      return `El Paso ${step.stepNumber} va solo en el pedido: vaciá el carrito para elegirlo.`;
     }
     return null;
   };

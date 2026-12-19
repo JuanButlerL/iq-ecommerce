@@ -10,7 +10,7 @@ import { syncOrder } from "@/features/orders/services/sync-service";
 import { getTrustedWholesaleCustomerIds, trustWholesaleCustomer } from "@/features/wholesale/device";
 import { sendWholesaleMetaPurchase } from "@/features/wholesale/meta-purchase";
 import { sendWholesaleOrderConfirmationEmails } from "@/features/wholesale/confirmation-email";
-import { buildOrderItemName, countComponentDisplays, resolveCustomSelection, wholesaleMaxPerOrder, wholesaleStepNumber, type WholesaleComponent } from "@/features/wholesale/bundles";
+import { buildOrderItemName, countComponentDisplays, resolveCustomSelection, wholesaleGoesAlone, wholesaleMaxPerOrder, wholesaleStepNumber, type WholesaleComponent } from "@/features/wholesale/bundles";
 import { type WholesaleOrderEmailData } from "@/features/wholesale/order-email";
 import {
   WHOLESALE_PAYMENT_METHOD_LABELS,
@@ -175,10 +175,12 @@ export async function createWholesaleOrder(payload: unknown) {
   }
 
   // Pedido de prueba (productos "solo primera compra" de la versión nueva): va solo, una unidad, y reemplaza al mínimo.
+  // El Paso 1 también va solo, una unidad y sin mínimo.
+  const aloneLines = lines.filter((line) => wholesaleGoesAlone(line.product));
   const trialLines = lines.filter((line) => line.product.firstPurchaseOnly);
-  if (trialLines.length > 0) {
-    if (lines.length > 1 || trialLines[0]!.quantity !== 1) {
-      throw new AppError(`${trialLines[0]!.product.name} es para tu primera compra: va solo y es una unidad. Sacá lo demás del pedido o elegí otra opción.`, 400, true);
+  if (aloneLines.length > 0) {
+    if (lines.length > 1 || aloneLines[0]!.quantity !== 1) {
+      throw new AppError(`${aloneLines[0]!.product.name} va solo en el pedido y es una unidad. Sacá lo demás del pedido o elegí otra opción.`, 400, true);
     }
   } else if (displays < settings.minDisplays) {
     throw new AppError(`El pedido mínimo es de ${settings.minDisplays} displays (podés combinar productos).`, 400, true);

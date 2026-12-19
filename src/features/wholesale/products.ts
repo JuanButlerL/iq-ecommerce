@@ -4,7 +4,7 @@ import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 
 import { parseWholesaleMedia } from "@/features/wholesale-v2/media";
-import { WHOLESALE_MAX_BOX_DISPLAYS, displaysPerUnit, wholesaleMaxPerOrder, wholesaleStepNumber, isSingleDisplay, type WholesaleSaleProduct } from "@/features/wholesale/bundles";
+import { WHOLESALE_MAX_BOX_DISPLAYS, displaysPerUnit, wholesaleGoesAlone, wholesaleMaxPerOrder, wholesaleStepNumber, isSingleDisplay, type WholesaleSaleProduct } from "@/features/wholesale/bundles";
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/errors/app-error";
 import { wholesaleProductCreateSchema, wholesaleProductOrderSchema, wholesaleProductSchema } from "@/lib/validations/wholesale-product";
@@ -80,6 +80,7 @@ export function toWholesaleSaleProduct(product: PublicWholesaleProduct): Wholesa
     firstPurchaseOnly: product.firstPurchaseOnly,
     maxPerOrder: wholesaleMaxPerOrder(product),
     stepNumber: wholesaleStepNumber(product),
+    goesAlone: wholesaleGoesAlone(product),
     media: parseWholesaleMedia(product.media),
     imageFit: product.imageFit === "cover" ? "cover" : "contain",
   };

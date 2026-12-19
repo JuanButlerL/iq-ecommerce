@@ -99,3 +99,8 @@ body:has(.wholesale-topbar) > header {
     transform: scale(1) rotate(0deg);
   }
 }
+
+/* Barra fija del pedido mayorista: el WhatsApp flotante sube para no pisarla. */
+.has-order-bar .floating-whatsapp {
+  bottom: calc(var(--order-bar-h, 72px) + 12px);
+}
