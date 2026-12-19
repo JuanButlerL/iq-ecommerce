@@ -10,7 +10,7 @@ import { syncOrder } from "@/features/orders/services/sync-service";
 import { getTrustedWholesaleCustomerIds, trustWholesaleCustomer } from "@/features/wholesale/device";
 import { sendWholesaleMetaPurchase } from "@/features/wholesale/meta-purchase";
 import { sendWholesaleOrderConfirmationEmails } from "@/features/wholesale/confirmation-email";
-import { buildOrderItemName, countComponentDisplays, resolveCustomSelection, wholesaleMaxPerOrder, type WholesaleComponent } from "@/features/wholesale/bundles";
+import { buildOrderItemName, countComponentDisplays, resolveCustomSelection, wholesaleMaxPerOrder, wholesaleStepNumber, type WholesaleComponent } from "@/features/wholesale/bundles";
 import { type WholesaleOrderEmailData } from "@/features/wholesale/order-email";
 import {
   WHOLESALE_PAYMENT_METHOD_LABELS,
@@ -158,6 +158,12 @@ export async function createWholesaleOrder(payload: unknown) {
     };
   });
   const displays = lines.reduce((sum, line) => sum + line.displays, 0);
+
+  // Es un paso de la escalera por pedido.
+  const stepsInOrder = [...new Set(lines.map((line) => wholesaleStepNumber(line.product)).filter((step): step is number => step != null))];
+  if (stepsInOrder.length > 1) {
+    throw new AppError(`Es un paso por pedido y el carrito tiene los pasos ${stepsInOrder.sort((a, b) => a - b).join(" y ")}. Dejá uno solo.`, 400, true);
+  }
 
   // El Paso 1 (y el pedido de prueba) va de a una unidad por pedido.
   const overMax = lines.find((line) => {

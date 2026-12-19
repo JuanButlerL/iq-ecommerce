@@ -4,7 +4,8 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { QuantitySelector } from "@/features/catalog/components/quantity-selector";
-import { useWholesaleCartStore } from "@/features/wholesale/cart-store";
+import { stepConflictMessage, wholesaleStepConflict } from "@/features/wholesale/bundles";
+import { useHydratedWholesaleCart, useWholesaleCartStore } from "@/features/wholesale/cart-store";
 import { trackWholesaleAddToCart } from "@/lib/integrations/wholesale-commerce-tracking";
 
 export function WholesalePurchasePanel({
@@ -14,6 +15,7 @@ export function WholesalePurchasePanel({
   unitLabel = "displays",
   buttonLabel = "Agregar al carrito",
   maxPerOrder,
+  stepMap = {},
 }: {
   productId: string;
   productName: string;
@@ -22,9 +24,17 @@ export function WholesalePurchasePanel({
   buttonLabel?: string;
   // Paso 1 / pedido de prueba: una unidad por pedido, contando lo que ya está en el carrito.
   maxPerOrder?: number;
+  // Pasos de la escalera a la venta: es uno por pedido.
+  stepMap?: Record<string, number>;
 }) {
+  const { items } = useHydratedWholesaleCart();
+  const conflict = wholesaleStepConflict(productId, stepMap, items.map((item) => item.productId));
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+
+  if (conflict != null) {
+    return <p className="rounded-[2rem] bg-white p-5 text-center text-sm font-bold text-brand-ink/60 shadow-card">{stepConflictMessage(conflict)}</p>;
+  }
 
   return (
     <div className="space-y-4">

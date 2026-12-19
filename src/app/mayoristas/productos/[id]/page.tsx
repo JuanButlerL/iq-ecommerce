@@ -8,7 +8,7 @@ import { ProductPrice } from "@/features/catalog/components/product-price";
 import { hasWholesaleAccess } from "@/features/wholesale/access";
 import { WholesaleOrderBar, WholesaleProductGrid } from "@/features/wholesale/components/wholesale-product-grid";
 import { WholesalePurchasePanel } from "@/features/wholesale/components/wholesale-purchase-panel";
-import { resolveWholesaleTexts, shortProductName } from "@/features/wholesale/bundles";
+import { buildWholesaleStepMap, resolveWholesaleTexts, shortProductName } from "@/features/wholesale/bundles";
 import { WholesaleMediaCarousel } from "@/features/wholesale-v2/components/media-carousel";
 import { WholesaleBoxBuilder } from "@/features/wholesale/components/wholesale-box-builder";
 import { getPublicWholesaleProducts, toWholesaleSaleProduct } from "@/features/wholesale/products";
@@ -45,6 +45,8 @@ export default async function WholesaleProductPage({ params }: { params: Promise
   // Los productos "solo versión nueva" no se ofrecen como otros productos de la web mayorista actual.
   const v2OnlyIds = new Set(wholesaleProducts.filter((item) => item.v2Only).map((item) => item.id));
   const others = products.filter((item) => item.id !== product.id && !v2OnlyIds.has(item.id));
+  // Es un paso de la escalera por pedido: los botones de agregar lo respetan.
+  const stepMap = buildWholesaleStepMap(products);
   const isTrial = Boolean(product.firstPurchaseOnly);
   const unitPrice = formatArs(Math.round(product.priceArs / Math.max(1, product.unitsPerDisplay * product.displays)));
   const isSingle = product.kind === "FIXED" && product.displays === 1;
@@ -156,7 +158,7 @@ export default async function WholesaleProductPage({ params }: { params: Promise
               Elegirlo en la página mayorista
             </Link>
           ) : product.kind === "CUSTOM" ? (
-            <WholesaleBoxBuilder product={product} />
+            <WholesaleBoxBuilder product={product} stepMap={stepMap} />
           ) : (
             <WholesalePurchasePanel
               productId={product.id}
@@ -165,6 +167,7 @@ export default async function WholesaleProductPage({ params }: { params: Promise
               unitLabel={isSingle ? "displays" : "bultos"}
               buttonLabel={product.buttonLabel.trim() || undefined}
               maxPerOrder={product.maxPerOrder}
+              stepMap={stepMap}
             />
           )}
         </div>
@@ -173,7 +176,7 @@ export default async function WholesaleProductPage({ params }: { params: Promise
       {others.length > 0 ? (
         <section className="space-y-6">
           <h2 className="font-display text-3xl text-brand-ink md:text-4xl">Otros productos</h2>
-          <WholesaleProductGrid products={others} minDisplays={settings.minDisplays} />
+          <WholesaleProductGrid products={others} minDisplays={settings.minDisplays} stepMap={stepMap} />
         </section>
       ) : null}
 

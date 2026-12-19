@@ -309,7 +309,11 @@ export function WholesaleCheckout({ products, settings, shippingRule, businessTy
   // Sin stock o una caja que ya no coincide con lo que se vende: se muestran pero no entran en el pedido.
   const availableLines = lines.filter((line) => !line.problem);
   // Para sumar de un toque solo sirven los de composición fija; la caja a elección se arma en su ficha.
-  const suggestedProducts = products.filter((product) => !product.soldOut && product.kind === "FIXED" && !items.some((item) => item.key === product.id));
+  // Con un paso de la escalera en el pedido no se sugieren otros pasos: es uno por pedido.
+  const hasStep = availableLines.some((line) => line.product.stepNumber != null);
+  const suggestedProducts = products.filter(
+    (product) => !product.soldOut && product.kind === "FIXED" && !items.some((item) => item.key === product.id) && !(hasStep && product.stepNumber != null),
+  );
   const displays = availableLines.reduce((sum, line) => sum + line.displays, 0);
   // Un pedido de prueba (producto "solo primera compra", va solo) no exige el mínimo: el servidor lo valida igual.
   const isTrialOrder = availableLines.length === 1 && Boolean(availableLines[0]!.product.firstPurchaseOnly);

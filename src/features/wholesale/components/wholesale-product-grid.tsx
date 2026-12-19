@@ -13,7 +13,7 @@ import { trackWholesaleAddToCart } from "@/lib/integrations/wholesale-commerce-t
 import { cn } from "@/lib/utils/cn";
 import { formatArs } from "@/lib/utils/currency";
 import { getWholesaleProductTheme, type WholesaleProductTheme } from "@/features/wholesale/product-theme";
-import { resolveCartLines, resolveWholesaleTexts, type WholesaleProductTextOverrides, type WholesaleSaleProduct } from "@/features/wholesale/bundles";
+import { buildWholesaleStepMap, resolveCartLines, resolveWholesaleTexts, stepConflictMessage, wholesaleStepConflict, type WholesaleProductTextOverrides, type WholesaleSaleProduct } from "@/features/wholesale/bundles";
 
 export type WholesaleGridProduct = WholesaleSaleProduct & {
   // Colores del producto de la tienda vinculado; sin vínculo se usan los del sabor.
@@ -24,7 +24,19 @@ export function wholesaleProductHref(id: string) {
   return `/mayoristas/productos/${id}`;
 }
 
-function WholesaleProductCardActions({ product, accent, texts }: { product: WholesaleGridProduct; accent: string; texts: WholesaleProductTextOverrides }) {
+type StepMap = Record<string, number>;
+
+function WholesaleProductCardActions({ product, accent, texts, stepMap }: { product: WholesaleGridProduct; accent: string; texts: WholesaleProductTextOverrides; stepMap: StepMap }) {
+  const { items } = useHydratedWholesaleCart();
+  // Es un paso de la escalera por pedido: con otro paso en el carrito, este no se suma.
+  const conflict = wholesaleStepConflict(product.id, stepMap, items.map((item) => item.productId));
+  if (conflict != null && !items.some((item) => item.productId === product.id)) {
+    return (
+      <p className="flex min-h-11 items-center justify-center rounded-[0.9rem] bg-brand-ink/5 px-3 py-2 text-center text-xs font-bold leading-4 text-brand-ink/55">
+        {stepConflictMessage(conflict)}
+      </p>
+    );
+  }
   // La caja a elección se arma en su ficha: ahí se eligen los sabores.
   if (product.kind === "CUSTOM") {
     return (
@@ -72,7 +84,7 @@ function WholesaleFixedCardActions({ product, accent, texts }: { product: Wholes
 }
 
 // Misma tarjeta que la home minorista (HomeFeaturedSlotCard): mismas medidas, foto a sangre y colores del producto.
-function WholesaleProductCard({ product, inScroller }: { product: WholesaleGridProduct; inScroller: boolean }) {
+function WholesaleProductCard({ product, inScroller, stepMap }: { product: WholesaleGridProduct; inScroller: boolean; stepMap: StepMap }) {
   const theme = product.theme ?? getWholesaleProductTheme(product.name);
   const href = wholesaleProductHref(product.id);
   // Cada texto sale del admin; si el campo está vacío, el automático de siempre.
@@ -127,7 +139,7 @@ function WholesaleProductCard({ product, inScroller }: { product: WholesaleGridP
             {product.soldOut ? (
               <p className="flex h-11 items-center justify-center rounded-[0.9rem] bg-brand-ink/5 text-sm font-extrabold text-brand-ink/50">Volvé pronto</p>
             ) : (
-              <WholesaleProductCardActions product={product} accent={theme.accent} texts={texts} />
+              <WholesaleProductCardActions product={product} accent={theme.accent} texts={texts} stepMap={stepMap} />
             )}
           </div>
         </div>
@@ -136,12 +148,13 @@ function WholesaleProductCard({ product, inScroller }: { product: WholesaleGridP
   );
 }
 
-export function WholesaleProductGrid({ products, minDisplays }: { products: WholesaleGridProduct[]; minDisplays: number }) {
+export function WholesaleProductGrid({ products, minDisplays, stepMap }: { products: WholesaleGridProduct[]; minDisplays: number; stepMap?: StepMap }) {
+  const map = stepMap ?? buildWholesaleStepMap(products);
   return (
     <>
       <HomeProductsScroller itemCount={products.length}>
         {products.map((product) => (
-          <WholesaleProductCard key={product.id} product={product} inScroller={products.length > HOME_PRODUCTS_GRID_LIMIT} />
+          <WholesaleProductCard key={product.id} product={product} inScroller={products.length > HOME_PRODUCTS_GRID_LIMIT} stepMap={map} />
         ))}
       </HomeProductsScroller>
       <p className="mt-5 text-center text-sm text-brand-ink/60">

@@ -14,9 +14,34 @@ export const WHOLESALE_MAX_BOX_DISPLAYS = 1000;
 // unidad por pedido: llevar dos "pruebas" no tiene sentido. Lo usan las tarjetas, el carrito y el servidor.
 export function wholesaleMaxPerOrder(product: { name: string; stepNumber?: number | null; firstPurchaseOnly?: boolean }) {
   if (product.firstPurchaseOnly) return 1;
+  return wholesaleStepNumber(product) === 1 ? 1 : undefined;
+}
+
+// Número de paso de la escalera: el cargado en el admin o, si no, el del nombre ("Paso 3 · Optimizá" → 3).
+export function wholesaleStepNumber(product: { name: string; stepNumber?: number | null }) {
+  if (product.stepNumber != null) return product.stepNumber;
   const fromName = /^\s*paso\s*(\d{1,2})\b/i.exec(product.name);
-  const step = product.stepNumber ?? (fromName ? Number(fromName[1]) : null);
-  return step === 1 ? 1 : undefined;
+  return fromName ? Number(fromName[1]) : null;
+}
+
+// Es UN paso por pedido. Devuelve el número del otro paso que ya está en el carrito, o null si se puede sumar.
+export function wholesaleStepConflict(productId: string, stepById: Record<string, number>, cartProductIds: string[]) {
+  if (stepById[productId] == null) return null;
+  const other = cartProductIds.find((id) => id !== productId && stepById[id] != null);
+  return other ? stepById[other]! : null;
+}
+
+export function buildWholesaleStepMap(products: { id: string; name: string; stepNumber?: number | null }[]) {
+  return Object.fromEntries(
+    products.flatMap((product) => {
+      const step = wholesaleStepNumber(product);
+      return step == null ? [] : [[product.id, step] as const];
+    }),
+  ) as Record<string, number>;
+}
+
+export function stepConflictMessage(step: number) {
+  return `Ya elegiste el Paso ${step}. Es un paso por pedido: quitalo del carrito para cambiar.`;
 }
 
 // "Caja Barritas Cacao x 12 unidades" → "Cacao". Para mostrar composiciones cortas y claras.
@@ -262,6 +287,8 @@ export type WholesaleSaleProduct = {
   components: WholesaleComponent[];
   // Pedido de prueba de la versión nueva: va solo y no exige el mínimo. Opcional: los productos de siempre no lo traen.
   firstPurchaseOnly?: boolean;
+  // Número de paso de la escalera (null si no es un paso). Es un paso por pedido.
+  stepNumber?: number | null;
   // Máximo de unidades por pedido (el Paso 1 y el pedido de prueba van de a uno). Sin valor, no hay tope.
   maxPerOrder?: number;
   // Versión nueva: fotos y videos extra y cómo entra la foto en la tarjeta.
@@ -288,6 +315,8 @@ export function resolveCartLines<P extends WholesaleSaleProduct>(
   products: P[],
 ): WholesaleCartLine<P>[] {
   const lines: WholesaleCartLine<P>[] = [];
+  // Es un paso por pedido: si se coló un segundo paso (por la ficha o la lista vieja), queda marcado y no entra.
+  let stepInCart: number | null = null;
 
   for (const item of items) {
     const product = products.find((entry) => entry.id === item.productId);
@@ -303,6 +332,15 @@ export function resolveCartLines<P extends WholesaleSaleProduct>(
       } else {
         components = [];
         problem = problem ?? "Esta caja cambió: sacala y volvé a armarla";
+      }
+    }
+
+    const step = product.stepNumber ?? null;
+    if (step != null) {
+      if (stepInCart != null && stepInCart !== step) {
+        problem = problem ?? `Es un paso por pedido y ya tenés el Paso ${stepInCart}: sacá uno de los dos`;
+      } else if (!problem) {
+        stepInCart = step;
       }
     }
 

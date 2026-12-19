@@ -6,8 +6,8 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { QuantitySelector } from "@/features/catalog/components/quantity-selector";
-import { shortProductName, type WholesaleSaleProduct } from "@/features/wholesale/bundles";
-import { useWholesaleCartStore } from "@/features/wholesale/cart-store";
+import { shortProductName, stepConflictMessage, wholesaleStepConflict, type WholesaleSaleProduct } from "@/features/wholesale/bundles";
+import { useHydratedWholesaleCart, useWholesaleCartStore } from "@/features/wholesale/cart-store";
 import { trackWholesaleAddToCart } from "@/lib/integrations/wholesale-commerce-tracking";
 import { cn } from "@/lib/utils/cn";
 
@@ -15,7 +15,10 @@ const stepButton =
   "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-brand-ink/15 bg-white text-lg font-bold text-brand-ink transition hover:border-brand-pink hover:text-brand-pink disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-brand-ink/15 disabled:hover:text-brand-ink";
 
 // "Armá tu caja": el cliente reparte los displays de la caja entre los sabores habilitados.
-export function WholesaleBoxBuilder({ product }: { product: WholesaleSaleProduct }) {
+export function WholesaleBoxBuilder({ product, stepMap = {} }: { product: WholesaleSaleProduct; stepMap?: Record<string, number> }) {
+  const { items } = useHydratedWholesaleCart();
+  // Es un paso de la escalera por pedido.
+  const conflict = wholesaleStepConflict(product.id, stepMap, items.map((item) => item.productId));
   const size = product.boxDisplays;
   const [picks, setPicks] = useState<Record<string, number>>({});
   const [boxes, setBoxes] = useState(1);
@@ -54,6 +57,10 @@ export function WholesaleBoxBuilder({ product }: { product: WholesaleSaleProduct
     setPicks({});
     setBoxes(1);
   };
+
+  if (conflict != null) {
+    return <p className="rounded-[2rem] bg-white p-5 text-center text-sm font-bold text-brand-ink/60 shadow-card">{stepConflictMessage(conflict)}</p>;
+  }
 
   return (
     <div className="space-y-4">
