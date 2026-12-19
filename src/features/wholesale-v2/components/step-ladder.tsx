@@ -62,7 +62,7 @@ function StepCard({
     product.shippingTiers.length === 0 && freeShippingFromArs && product.priceArs >= freeShippingFromArs
       ? { kind: "free" as const, lines: ["Envío gratis a todo el país"] }
       : describeShippingTiers(product.shippingTiers, isBulto ? { one: "bulto", many: "bultos" } : { one: "unidad", many: "unidades" });
-  const maxQuantity = product.firstPurchaseOnly ? 1 : Infinity;
+  const maxQuantity = product.maxPerOrder ?? Infinity;
 
   const add = () => {
     if (quantity >= maxQuantity) return;

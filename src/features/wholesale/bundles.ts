@@ -10,6 +10,15 @@ export type WholesaleComponent = { productId: string; name: string; quantity: nu
 // logística ya lo parte en bultos de 100 + una caja con el resto. Coincide con el máximo de cantidad del pedido.
 export const WHOLESALE_MAX_BOX_DISPLAYS = 1000;
 
+// El Paso 1 de la escalera (número de paso 1, o un nombre que empieza con "Paso 1") y el pedido de prueba van de a una
+// unidad por pedido: llevar dos "pruebas" no tiene sentido. Lo usan las tarjetas, el carrito y el servidor.
+export function wholesaleMaxPerOrder(product: { name: string; stepNumber?: number | null; firstPurchaseOnly?: boolean }) {
+  if (product.firstPurchaseOnly) return 1;
+  const fromName = /^\s*paso\s*(\d{1,2})\b/i.exec(product.name);
+  const step = product.stepNumber ?? (fromName ? Number(fromName[1]) : null);
+  return step === 1 ? 1 : undefined;
+}
+
 // "Caja Barritas Cacao x 12 unidades" → "Cacao". Para mostrar composiciones cortas y claras.
 export function shortProductName(name: string) {
   const short = name
@@ -253,6 +262,8 @@ export type WholesaleSaleProduct = {
   components: WholesaleComponent[];
   // Pedido de prueba de la versión nueva: va solo y no exige el mínimo. Opcional: los productos de siempre no lo traen.
   firstPurchaseOnly?: boolean;
+  // Máximo de unidades por pedido (el Paso 1 y el pedido de prueba van de a uno). Sin valor, no hay tope.
+  maxPerOrder?: number;
   // Versión nueva: fotos y videos extra y cómo entra la foto en la tarjeta.
   media?: { type: "image" | "video"; url: string }[];
   imageFit?: "contain" | "cover";

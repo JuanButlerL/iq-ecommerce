@@ -164,6 +164,7 @@ export default async function WholesaleProductPage({ params }: { params: Promise
               priceArs={product.priceArs}
               unitLabel={isSingle ? "displays" : "bultos"}
               buttonLabel={product.buttonLabel.trim() || undefined}
+              maxPerOrder={product.maxPerOrder}
             />
           )}
         </div>

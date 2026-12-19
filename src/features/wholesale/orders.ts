@@ -10,7 +10,7 @@ import { syncOrder } from "@/features/orders/services/sync-service";
 import { getTrustedWholesaleCustomerIds, trustWholesaleCustomer } from "@/features/wholesale/device";
 import { sendWholesaleMetaPurchase } from "@/features/wholesale/meta-purchase";
 import { sendWholesaleOrderConfirmationEmails } from "@/features/wholesale/confirmation-email";
-import { buildOrderItemName, countComponentDisplays, resolveCustomSelection, type WholesaleComponent } from "@/features/wholesale/bundles";
+import { buildOrderItemName, countComponentDisplays, resolveCustomSelection, wholesaleMaxPerOrder, type WholesaleComponent } from "@/features/wholesale/bundles";
 import { type WholesaleOrderEmailData } from "@/features/wholesale/order-email";
 import {
   WHOLESALE_PAYMENT_METHOD_LABELS,
@@ -158,6 +158,15 @@ export async function createWholesaleOrder(payload: unknown) {
     };
   });
   const displays = lines.reduce((sum, line) => sum + line.displays, 0);
+
+  // El Paso 1 (y el pedido de prueba) va de a una unidad por pedido.
+  const overMax = lines.find((line) => {
+    const max = wholesaleMaxPerOrder(line.product);
+    return max != null && line.quantity > max;
+  });
+  if (overMax) {
+    throw new AppError(`${overMax.product.name} va de a una unidad por pedido. Dejá una sola en el carrito.`, 400, true);
+  }
 
   // Pedido de prueba (productos "solo primera compra" de la versión nueva): va solo, una unidad, y reemplaza al mínimo.
   const trialLines = lines.filter((line) => line.product.firstPurchaseOnly);

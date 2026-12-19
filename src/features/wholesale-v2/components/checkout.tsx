@@ -470,6 +470,7 @@ export function WholesaleV2Checkout({ products, settings, shippingRule, business
   }, [hydrated, displays, checkoutRequestKey, pricing.totalArs]);
 
   const addOne = (line: Pick<WholesaleCartLine, "key" | "product">, nextQuantity: number) => {
+    if (line.product.maxPerOrder && nextQuantity > line.product.maxPerOrder) return;
     setQuantity(line.key, nextQuantity);
     trackWholesaleAddToCart({ productId: line.product.id, productName: line.product.name, priceArs: line.product.priceArs, quantity: 1 });
   };
@@ -887,10 +888,10 @@ export function WholesaleV2Checkout({ products, settings, shippingRule, business
                             step={1}
                             aria-label={`Cantidad de ${product.name}`}
                             value={quantity}
-                            onChange={(event) => setQuantity(line.key, Number.parseInt(event.target.value, 10) || 0)}
+                            onChange={(event) => setQuantity(line.key, Math.min(Number.parseInt(event.target.value, 10) || 0, product.maxPerOrder ?? Infinity))}
                             className="h-8 w-14 rounded-xl border border-brand-ink/15 text-center text-base tabular-nums text-brand-ink outline-none focus:border-brand-pink/40 focus:ring-2 focus:ring-brand-pink/20 md:text-sm"
                           />
-                          <button type="button" aria-label={`Sumar un ${unit} de ${product.name}`} onClick={() => addOne(line, quantity + 1)} className={stepButton}>
+                          <button type="button" aria-label={`Sumar un ${unit} de ${product.name}`} onClick={() => addOne(line, quantity + 1)} disabled={Boolean(product.maxPerOrder && quantity >= product.maxPerOrder)} className={cn(stepButton, "disabled:opacity-30")}>
                             +
                           </button>
                         </div>

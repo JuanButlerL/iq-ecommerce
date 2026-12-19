@@ -46,6 +46,7 @@ function WholesaleFixedCardActions({ product, accent, texts }: { product: Wholes
   const quantity = items.find((item) => item.key === product.id)?.quantity ?? 0;
   const [added, setAdded] = useState(false);
   const addOne = () => {
+    if (product.maxPerOrder && quantity >= product.maxPerOrder) return;
     setQuantity(product.id, quantity + 1);
     trackWholesaleAddToCart({ productId: product.id, productName: product.name, priceArs: product.priceArs, quantity: 1 });
   };
