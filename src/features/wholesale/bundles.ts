@@ -32,6 +32,32 @@ export function wholesaleGoesAlone(product: { name: string; stepNumber?: number 
 // Reglas del carrito que necesitan los botones de agregar: qué productos son pasos y cuáles van solos.
 export type WholesaleCartRules = { steps: Record<string, number>; alone: string[] };
 
+// Bulto propuesto de una caja a elección, para sumarlo de un toque y que el cliente lo cambie si quiere: los sabores
+// repartidos parejo y el Mix con lo que sobra (10 displays con Mix, Maní, Cacao y Banana → 1 Mix + 3 + 3 + 3, como
+// arma Nico sus bultos). Sin Mix, el resto va a los primeros sabores.
+export function proposedBoxSelection(product: { components: WholesaleComponent[]; boxDisplays: number }) {
+  const count = product.components.length;
+  if (count === 0) return [];
+  const mixIndex = count > 1 ? product.components.findIndex((component) => /\bmix\b/i.test(component.name)) : -1;
+  if (mixIndex >= 0) {
+    const each = Math.floor(product.boxDisplays / (count - 1));
+    const rest = product.boxDisplays - each * (count - 1);
+    // Si no sobra nada, el Mix lleva uno y se le saca al primer sabor, así el bulto propuesto lo incluye.
+    const mix = rest > 0 ? rest : each > 1 ? 1 : 0;
+    let firstOther = true;
+    return product.components.map((component, index) => {
+      if (index === mixIndex) return { productId: component.productId, quantity: mix };
+      const quantity = each - (rest === 0 && mix === 1 && firstOther ? 1 : 0);
+      firstOther = false;
+      return { productId: component.productId, quantity };
+    });
+  }
+  return product.components.map((component, index) => ({
+    productId: component.productId,
+    quantity: Math.floor(product.boxDisplays / count) + (index < product.boxDisplays % count ? 1 : 0),
+  }));
+}
+
 export function buildWholesaleCartRules(products: { id: string; name: string; stepNumber?: number | null; firstPurchaseOnly?: boolean }[]): WholesaleCartRules {
   const steps: Record<string, number> = {};
   const alone: string[] = [];

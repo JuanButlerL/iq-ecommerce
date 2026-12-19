@@ -7,6 +7,8 @@ import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import {
   AdminSection,
@@ -169,6 +171,11 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
         <ImageSlot label="Foto">
           <ImageField value={hero.imageUrl} onChange={(imageUrl) => patch("hero", { ...hero, imageUrl })} hint="JPG, PNG o WEBP · hasta 8 MB · se recorta en formato 16:10." />
         </ImageSlot>
+        <Checkbox
+          label="Usar la foto de fondo de toda la portada (en vez de al costado)"
+          checked={hero.imageAsBackground}
+          onChange={(event) => patch("hero", { ...hero, imageAsBackground: event.target.checked })}
+        />
         <TextField label="Descripción de la foto (para Google y lectores de pantalla)" value={hero.imageAlt} onChange={(imageAlt) => patch("hero", { ...hero, imageAlt })} />
       </Block>
 
@@ -216,6 +223,27 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
           <TextField label="Título" value={products.ladderTitle} onChange={(ladderTitle) => patch("products", { ...products, ladderTitle })} />
         </div>
         <TextField label="Texto" value={products.ladderText} onChange={(ladderText) => patch("products", { ...products, ladderText })} multiline />
+        <SubTitle>Etiqueta de las tarjetas</SubTitle>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Qué mostrar">
+            <Select value={products.badgeMode} onChange={(event) => patch("products", { ...products, badgeMode: event.target.value as WholesaleV2Content["products"]["badgeMode"] })}>
+              <option value="ahorro">% de ahorro contra el Paso 1</option>
+              <option value="margen">Margen del comercio sobre el PVP</option>
+              <option value="ambos">Las dos</option>
+            </Select>
+          </Field>
+          <Field label="PVP sugerido por barrita (ARS)" hint="Con este precio se calcula “Ganás X%”: cuánto gana el comercio sobre su costo por barrita. 0 = no se muestra.">
+            <Input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="0.5"
+              value={products.pvpPerBar || ""}
+              placeholder="Ej. 2500"
+              onChange={(event) => patch("products", { ...products, pvpPerBar: Math.max(0, Number(event.target.value) || 0) })}
+            />
+          </Field>
+        </div>
       </Block>
 
       <Block id="profiles" title="Para quién es" description="Tarjetas de colores “Pensado para negocios como el tuyo”. El color va por posición." onRestore={() => restore("profiles")}>
@@ -271,10 +299,31 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
       <Block
         id="conditions"
         title="Condiciones y envíos"
-        description="Precio, pedido mínimo y pago se escriben solos con lo cargado en Productos y Condiciones. Acá van el resto de las filas y el cotizador."
+        description="Todas las filas se pueden escribir acá. Precio, pedido mínimo y pago, si los dejás vacíos, se escriben solos con lo cargado en Productos y Condiciones (y también responden esas preguntas frecuentes)."
         onRestore={() => restore("conditions")}
       >
         <TextField label="Título" value={conditions.title} onChange={(title) => patch("conditions", { ...conditions, title })} />
+        <TextField
+          label="Fila “Precio”"
+          value={conditions.priceRow}
+          onChange={(priceRow) => patch("conditions", { ...conditions, priceRow })}
+          multiline
+          hint="Vacía = se escribe sola con los precios de los pasos."
+        />
+        <TextField
+          label="Fila “Pedido mínimo”"
+          value={conditions.minimumRow}
+          onChange={(minimumRow) => patch("conditions", { ...conditions, minimumRow })}
+          multiline
+          hint="Vacía = se escribe sola con los pasos y el mínimo de Condiciones."
+        />
+        <TextField
+          label="Fila “Pago”"
+          value={conditions.paymentRow}
+          onChange={(paymentRow) => patch("conditions", { ...conditions, paymentRow })}
+          multiline
+          hint="Vacía = se escribe sola con los medios de pago activos en Condiciones."
+        />
         <TextField label="Fila “Envíos”" value={conditions.shippingRow} onChange={(shippingRow) => patch("conditions", { ...conditions, shippingRow })} multiline />
         <SubTitle>Otras filas</SubTitle>
         <ListEditor

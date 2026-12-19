@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { QuantitySelector } from "@/features/catalog/components/quantity-selector";
-import { shortProductName, wholesaleAddBlockReason, type WholesaleCartRules, type WholesaleSaleProduct } from "@/features/wholesale/bundles";
+import { proposedBoxSelection, shortProductName, wholesaleAddBlockReason, type WholesaleCartRules, type WholesaleSaleProduct } from "@/features/wholesale/bundles";
 import { useHydratedWholesaleCart, useWholesaleCartStore } from "@/features/wholesale/cart-store";
 import { trackWholesaleAddToCart } from "@/lib/integrations/wholesale-commerce-tracking";
 import { cn } from "@/lib/utils/cn";
@@ -20,7 +20,10 @@ export function WholesaleBoxBuilder({ product, stepMap = { steps: {}, alone: [] 
   // Es un paso de la escalera por pedido.
   const blocked = wholesaleAddBlockReason(product.id, stepMap, items.map((item) => item.productId));
   const size = product.boxDisplays;
-  const [picks, setPicks] = useState<Record<string, number>>({});
+  // Arranca con el bulto propuesto (los sabores repartidos): el cliente lo cambia si quiere.
+  const [picks, setPicks] = useState<Record<string, number>>(() =>
+    Object.fromEntries(proposedBoxSelection(product).map((pick) => [pick.productId, pick.quantity])),
+  );
   const [boxes, setBoxes] = useState(1);
   const [added, setAdded] = useState<number | null>(null);
   const filled = Object.values(picks).reduce((sum, quantity) => sum + quantity, 0);
@@ -54,7 +57,7 @@ export function WholesaleBoxBuilder({ product, stepMap = { steps: {}, alone: [] 
     });
     trackWholesaleAddToCart({ productId: product.id, productName: product.name, priceArs: product.priceArs, quantity: boxes });
     setAdded(boxes);
-    setPicks({});
+    setPicks(Object.fromEntries(proposedBoxSelection(product).map((pick) => [pick.productId, pick.quantity])));
     setBoxes(1);
   };
 

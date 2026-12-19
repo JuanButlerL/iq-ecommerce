@@ -35,6 +35,8 @@ export const wholesaleV2ContentSchema = z.object({
     secondaryLabel: text(80),
     imageUrl: url,
     imageAlt: text(200),
+    // La foto va de fondo de toda la portada (con un velo para que se lea el texto) en vez de al costado.
+    imageAsBackground: z.boolean(),
   }),
   stats: z.array(z.object({ value: text(20), label: text(140) })).max(6),
   products: z.object({
@@ -45,6 +47,10 @@ export const wholesaleV2ContentSchema = z.object({
     ladderEyebrow: text(60),
     ladderTitle: text(120),
     ladderText: text(400),
+    // Precio de venta al público sugerido por barrita: con él, las tarjetas muestran el margen del comercio.
+    pvpPerBar: z.number().min(0).max(1_000_000),
+    // Qué etiqueta muestran las tarjetas de los pasos: ahorro contra el Paso 1, margen sobre el PVP, o las dos.
+    badgeMode: z.enum(["ahorro", "margen", "ambos"]),
   }),
   profiles: z.object({
     title: text(120),
@@ -58,6 +64,10 @@ export const wholesaleV2ContentSchema = z.object({
   }),
   conditions: z.object({
     title: text(120),
+    // Vacías = se escriben solas con los productos y las condiciones del admin.
+    priceRow: text(400),
+    minimumRow: text(400),
+    paymentRow: text(400),
     shippingRow: text(400),
     extraRows: z.array(z.object({ label: text(40), value: text(300) })).max(8),
     quoteTitle: text(120),
@@ -98,9 +108,10 @@ export const DEFAULT_WHOLESALE_V2_CONTENT: WholesaleV2Content = {
     badges: ["4 a 6 ingredientes", "Sin azúcar agregada", "Sin TACC", "Envío a todo el país"],
     highlightBadge: "Comprás directo en la web",
     primaryLabel: "Quiero vender iQ Kids →",
-    secondaryLabel: "Ver precios y pedir desde {prueba} displays",
+    secondaryLabel: "Ver más detalles",
     imageUrl: `${IMG}/hero-gondola.jpg`,
     imageAlt: "Displays de iQ Kids Maní, Banana y Cacao abiertos, con las barritas a la vista, sobre una góndola",
+    imageAsBackground: false,
   },
   stats: [
     { value: "+5.000", label: "familias ya la probaron online y en más de 130 comercios" },
@@ -122,6 +133,8 @@ export const DEFAULT_WHOLESALE_V2_CONTENT: WholesaleV2Content = {
     ladderTitle: "Encontrá el combo ideal para tu comercio",
     ladderText:
       "Empezá con poco y, a medida que tus clientes las eligen, cada barrita te sale menos. Mientras más avanzás, mejor precio por unidad.",
+    pvpPerBar: 0,
+    badgeMode: "ahorro",
   },
   profiles: {
     title: "Pensado para negocios como el tuyo",
@@ -146,6 +159,9 @@ export const DEFAULT_WHOLESALE_V2_CONTENT: WholesaleV2Content = {
   },
   conditions: {
     title: "Condiciones de compra",
+    priceRow: "",
+    minimumRow: "",
+    paymentRow: "",
     shippingRow:
       "Todo el país; CABA y GBA con reparto propio. Costo y plazo se calculan con tu código postal. También podés elegir entrega en expreso o retiro en Perón 1966.",
     extraRows: [

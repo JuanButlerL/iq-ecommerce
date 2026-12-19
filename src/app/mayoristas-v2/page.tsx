@@ -138,11 +138,23 @@ export default async function WholesaleV2Page() {
     ? `Envío gratis en pedidos desde ${formatArs(wholesaleSettings.freeShippingThresholdArs)}`
     : null;
 
-  const priceText = mayorista
+  // Con la escalera cargada, precio y mínimo se cuentan por paso (los escalones viejos no aplican).
+  const perBar = (step: { priceArs: number; displays: number; unitsPerDisplay: number }) => step.priceArs / Math.max(1, step.displays * step.unitsPerDisplay);
+  const cheapestStep = steps.reduce<(typeof steps)[number] | null>((min, step) => (!min || perBar(step) < perBar(min) ? step : min), null);
+  const priciestStep = steps.reduce<(typeof steps)[number] | null>((max, step) => (!max || perBar(step) > perBar(max) ? step : max), null);
+  const smallestStep = steps.reduce<(typeof steps)[number] | null>((min, step) => (!min || step.displays < min.displays ? step : min), null);
+  const stepsPriceText =
+    cheapestStep && priciestStep && cheapestStep.id !== priciestStep.id
+      ? `Con IVA incluido. Por barrita, de ${formatArs(Math.round(perBar(priciestStep)))} (Paso ${priciestStep.stepNumber}) a ${formatArs(Math.round(perBar(cheapestStep)))} (Paso ${cheapestStep.stepNumber}), según el paso que elijas.`
+      : null;
+  const stepsMinimumText = smallestStep
+    ? `Elegís un paso por pedido. El más chico es el Paso ${smallestStep.stepNumber}: ${smallestStep.displays} displays.`
+    : null;
+  const priceText = stepsPriceText ?? (mayorista
     ? distribuidor
       ? `Dos escalones, con IVA incluido: desde 1 bulto ${formatArs(mayorista.perBultoArs)} por bulto; desde ${distribuidor.minBultos} bultos ${formatArs(distribuidor.perBultoArs)} por bulto.`
       : `Con IVA incluido: ${formatArs(mayorista.perBultoArs)} por bulto.`
-    : "Con IVA incluido, en cada producto.";
+    : "Con IVA incluido, en cada producto.");
 
   return (
     <div className="bg-[#FFF8F9] text-brand-ink">
@@ -150,12 +162,26 @@ export default async function WholesaleV2Page() {
       {content.topbar ? <AnnouncementMarquee text={content.topbar} className="wholesale-topbar bg-brand-pink" /> : null}
 
       {/* Hero */}
-      <section className="bg-[#FFF0F2] px-5 py-12">
-        <div className="mx-auto grid max-w-[1120px] items-center gap-9 md:grid-cols-[1.05fr_1fr]">
-          <div className="min-w-0">
+      <section
+        className={cn("relative overflow-hidden px-5 py-12", page.hero.imageAsBackground && page.hero.imageUrl ? "md:py-20" : "bg-[#FFF0F2]")}
+      >
+        {page.hero.imageAsBackground && page.hero.imageUrl ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- foto del admin (Página v2). */}
+            <img src={page.hero.imageUrl} alt={page.hero.imageAlt} className="absolute inset-0 h-full w-full object-cover" />
+            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-white/85 via-white/75 to-white/90 md:bg-gradient-to-r md:from-white/95 md:via-white/80 md:to-white/20" />
+          </>
+        ) : null}
+        <div
+          className={cn(
+            "relative mx-auto grid max-w-[1120px] items-center gap-9",
+            !page.hero.imageAsBackground && page.hero.imageUrl && "md:grid-cols-[1.05fr_1fr]",
+          )}
+        >
+          <div className="min-w-0 text-center md:text-left">
             <h1 className="mb-3.5 text-balance font-display text-[34px] leading-[1.08] md:text-[54px]">{t(page.hero.title)}</h1>
-            {page.hero.subtitle ? <p className="max-w-[640px] text-brand-ink/60">{t(page.hero.subtitle)}</p> : null}
-            <ul className="my-[18px] flex flex-wrap gap-2">
+            {page.hero.subtitle ? <p className="mx-auto max-w-[640px] text-brand-ink/60 md:mx-0">{t(page.hero.subtitle)}</p> : null}
+            <ul className="my-[18px] flex flex-wrap justify-center gap-2 md:justify-start">
               {page.hero.badges.map((badge) => (
                 <li key={badge} className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-medium">
                   {t(badge)}
@@ -165,20 +191,21 @@ export default async function WholesaleV2Page() {
                 <li className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-bold">{t(page.hero.highlightBadge)}</li>
               ) : null}
             </ul>
-            <div className="mt-1.5 flex flex-wrap gap-3">
+            {/* Uno al lado del otro y centrados: el primero baja a los productos, el segundo a la info. */}
+            <div className="mx-auto mt-1.5 grid max-w-[440px] grid-cols-2 gap-2.5 md:mx-0 md:flex md:max-w-none md:flex-wrap md:gap-3">
               {page.hero.primaryLabel ? (
-                <Link href="/mayoristas/registro" className={primaryButton}>
+                <a href="#productos" className={cn(primaryButton, "px-3 text-sm md:px-[22px] md:text-[15px]")}>
                   {t(page.hero.primaryLabel)}
-                </Link>
+                </a>
               ) : null}
               {page.hero.secondaryLabel ? (
-                <a href="#productos" className={outlineButton}>
+                <a href="#detalles" className={cn(outlineButton, "px-3 text-sm md:px-[22px] md:text-[15px]")}>
                   {t(page.hero.secondaryLabel)}
                 </a>
               ) : null}
             </div>
           </div>
-          {page.hero.imageUrl ? (
+          {!page.hero.imageAsBackground && page.hero.imageUrl ? (
             <div className="min-w-0">
               {/* eslint-disable-next-line @next/next/no-img-element -- foto del admin (Página v2). */}
               <img src={page.hero.imageUrl} alt={page.hero.imageAlt} className="aspect-[16/10] w-full rounded-3xl object-cover" />
@@ -187,18 +214,18 @@ export default async function WholesaleV2Page() {
         </div>
       </section>
 
-      {/* Números */}
+      {/* Números: franja rosa, como en /mayoristas (Nico prefirió esa vista). */}
       {page.stats.length > 0 ? (
-        <section className="px-5 pb-10 pt-9 md:pb-14">
-          <div className="mx-auto grid max-w-[1120px] grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
-            {page.stats.map((stat) => (
-              <div key={`${stat.value}-${stat.label}`} className="rounded-[18px] border border-[#F4D5DA] bg-white p-[18px]">
-                <b className="block font-display text-[30px] leading-tight text-[#E8727C]">{t(stat.value)}</b>
-                <span className="text-sm text-brand-ink/60">{t(stat.label)}</span>
+        <div className="bg-brand-pink px-4 py-7">
+          <div className={cn("mx-auto grid max-w-[1080px] grid-cols-2 gap-6", page.stats.length >= 4 ? "md:grid-cols-4" : "md:grid-cols-3")}>
+            {page.stats.map((stat, index) => (
+              <div key={`${stat.value}-${index}`} className="text-center">
+                <p className="font-display text-3xl leading-none text-white md:text-4xl">{t(stat.value)}</p>
+                <p className="mt-2 whitespace-pre-line text-xs leading-5 text-white/90">{t(stat.label)}</p>
               </div>
             ))}
           </div>
-        </section>
+        </div>
       ) : null}
 
       {/* Productos y precios */}
@@ -228,7 +255,12 @@ export default async function WholesaleV2Page() {
               <h3 className="font-display text-[32px] font-normal leading-[1.1] md:text-[48px]">{t(page.products.ladderTitle)}</h3>
               {page.products.ladderText ? <p className="text-[15px] leading-normal text-brand-ink/70">{t(page.products.ladderText)}</p> : null}
             </div>
-            <WholesaleV2StepLadder steps={steps} freeShippingFromArs={wholesaleSettings.freeShippingThresholdArs ?? null} />
+            <WholesaleV2StepLadder
+              steps={steps}
+              freeShippingFromArs={wholesaleSettings.freeShippingThresholdArs ?? null}
+              pvpPerBar={page.products.pvpPerBar}
+              badgeMode={page.products.badgeMode}
+            />
             {otherProducts.length > 0 ? (
               <div className="mt-12">
                 <h3 className="mb-5 font-display text-[22px] md:text-[26px]">Otras opciones</h3>
@@ -284,7 +316,7 @@ export default async function WholesaleV2Page() {
 
       {/* Razones */}
       {page.reasons.items.length > 0 ? (
-        <Section white>
+        <Section id="detalles" white>
           <Heading title={t(page.reasons.title)} />
           <div className={cn("grid items-center gap-7", page.reasons.imageUrl && "md:grid-cols-2")}>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -308,14 +340,16 @@ export default async function WholesaleV2Page() {
             <table className="w-full border-collapse text-left text-[14.5px]">
               <tbody>
                 {[
-                  ["Precio", priceText],
+                  ["Precio", t(page.conditions.priceRow) || priceText],
                   [
                     "Pedido mínimo",
-                    `${minBultos} bulto${minBultos === 1 ? "" : "s"} (${wholesaleSettings.minDisplays} displays) para mayoristas, combinando sabores.${
+                    t(page.conditions.minimumRow) ||
+                      stepsMinimumText ||
+                      `${minBultos} bulto${minBultos === 1 ? "" : "s"} (${wholesaleSettings.minDisplays} displays) para mayoristas, combinando sabores.${
                       distribuidor ? ` Distribuidores: ${distribuidor.minBultos} bultos.` : ""
                     }${steps.length > 0 ? ` Pedido de prueba desde ${trialDisplays} displays.` : ""}`,
                   ],
-                  ["Pago", paymentText],
+                  ["Pago", t(page.conditions.paymentRow) || paymentText],
                   ["Envíos", t(page.conditions.shippingRow)],
                   ...page.conditions.extraRows.map((row) => [row.label, t(row.value)]),
                 ]
@@ -419,17 +453,19 @@ export default async function WholesaleV2Page() {
           {[
             {
               q: "¿Cuál es el pedido mínimo?",
-              a: `Mayoristas: ${minBultos} bulto${minBultos === 1 ? "" : "s"} (${wholesaleSettings.minDisplays} displays, ${(wholesaleSettings.minDisplays * unitsPerDisplay).toLocaleString("es-AR")} barritas).${
+              a: t(page.conditions.minimumRow) || stepsMinimumText || `Mayoristas: ${minBultos} bulto${minBultos === 1 ? "" : "s"} (${wholesaleSettings.minDisplays} displays, ${(wholesaleSettings.minDisplays * unitsPerDisplay).toLocaleString("es-AR")} barritas).${
                 distribuidor ? ` Distribuidores: ${distribuidor.minBultos} bultos.` : ""
               }${steps.length > 0 ? ` Si recién empezás, podés hacer un pedido de prueba desde ${trialDisplays} displays.` : ""}`,
             },
-            mayorista
+            stepsPriceText || page.conditions.priceRow
+              ? { q: "¿Cuánto sale cada barrita?", a: t(page.conditions.priceRow) || stepsPriceText! }
+              : mayorista
               ? {
                   q: "¿Cuánto sale cada barrita?",
                   a: `${formatArs(mayorista.perUnitArs)} para comercios${distribuidor ? ` y ${formatArs(distribuidor.perUnitArs)} para distribuidores` : ""}.`,
                 }
               : null,
-            { q: "¿Cómo se paga?", a: paymentText },
+            { q: "¿Cómo se paga?", a: t(page.conditions.paymentRow) || paymentText },
             ...page.faq.items.map((item) => ({ q: t(item.question), a: t(item.answer) })),
           ]
             .filter((item): item is { q: string; a: string } => Boolean(item))
