@@ -2,6 +2,7 @@ import { assertAdminSection } from "@/lib/auth/admin";
 import { AppError } from "@/lib/errors/app-error";
 import { routeError, routeOk } from "@/lib/http/route";
 import { uploadContentImage } from "@/lib/storage/home-slide-images";
+import { trimWhiteMargins } from "@/lib/storage/trim-image";
 
 const allowedImageMimeTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const maxImageSize = 8 * 1024 * 1024;
@@ -24,7 +25,8 @@ export async function POST(request: Request) {
       throw new AppError("La imagen supera el máximo de 8 MB. Achicala antes de subirla.", 400, true);
     }
 
-    return routeOk(await uploadContentImage("wholesale", file));
+    // Las fotos de producto con mucho margen blanco se recortan solas (ver trimWhiteMargins).
+    return routeOk(await uploadContentImage("wholesale", await trimWhiteMargins(file)));
   } catch (error) {
     return routeError(error);
   }
