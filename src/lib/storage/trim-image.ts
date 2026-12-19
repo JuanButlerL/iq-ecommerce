@@ -1,5 +1,5 @@
-// Fotos de producto con mucho margen blanco: se recorta el borde blanco (o transparente) y se deja un aire chico
-// parejo, así el producto llena la tarjeta. Solo si la esquina es blanca: una foto de ambiente no se toca.
+// Fotos de producto con mucho margen blanco: se recorta el borde blanco (o transparente) y se centra en 4:3 con un
+// aire chico, así el producto llena la tarjeta. Solo si la esquina es blanca: una foto de ambiente no se toca.
 // Si algo falla (formato raro, sharp no disponible), se sube la imagen tal cual.
 
 const PADDING_RATIO = 0.04;
@@ -23,9 +23,15 @@ export async function trimWhiteMargins(file: File): Promise<File> {
     // Casi sin margen (o un recorte que se come casi toda la imagen): se deja como estaba.
     if (width * height > meta.width * meta.height * 0.92 || width * height < meta.width * meta.height * 0.05) return file;
 
+    // Se centra en un lienzo 4:3 (el recuadro de las tarjetas) con un aire chico: entra entera con "contain" y con
+    // "cover" no se corta en los costados.
     const pad = Math.round(Math.max(width, height) * PADDING_RATIO);
+    const canvasWidth = Math.max(width + pad * 2, Math.round(((height + pad * 2) * 4) / 3));
+    const canvasHeight = Math.max(height + pad * 2, Math.round((canvasWidth * 3) / 4));
+    const left = Math.floor((canvasWidth - width) / 2);
+    const top = Math.floor((canvasHeight - height) / 2);
     const background = transparent ? { r: 255, g: 255, b: 255, alpha: 0 } : { r: 255, g: 255, b: 255, alpha: 1 };
-    let output = sharp(trimmed.data).extend({ top: pad, bottom: pad, left: pad, right: pad, background });
+    let output = sharp(trimmed.data).extend({ top, bottom: canvasHeight - height - top, left, right: canvasWidth - width - left, background });
     output = file.type === "image/png" ? output.png() : file.type === "image/webp" ? output.webp({ quality: 88 }) : output.jpeg({ quality: 88, mozjpeg: true });
     const buffer = await output.toBuffer();
     return new File([new Uint8Array(buffer)], file.name, { type: file.type });
