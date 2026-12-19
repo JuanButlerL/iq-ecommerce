@@ -239,6 +239,13 @@ Si se va a hacer `git pull`:
 
 ## Historial de ajustes relevantes
 
+### 2026-12-19 - Deploy en producción: escalera de pasos de /mayoristas-v2 como la pensó Nico, sin franja negra (`1065a33`, ya en main)
+
+- Deployado el 19/12 a las ~10:50 ART desde `feat/mayoristas-v2-pasos` (`357bb53` + `1065a33`, arriba de `e21e274`). Solo cambian `src/app/mayoristas-v2/page.tsx` y `step-ladder.tsx`. Sin migraciones. Commit anterior (`ef6a2bc`) en `/opt/iqkids/backups/pre-mayoristas-v2-pasos-20261219-1344.commit`.
+- Un paso por pedido; tarjetas como el HTML de Nico; se sacó la franja negra "en revisión" y se muestra la misma franja de anuncios que /mayoristas si está cargada en el admin.
+- Chequeos: `/`, `/mayoristas`, `/mayoristas-v2` y `/admin` dan 200; acceso con contraseña incorrecta da 401; logs sin errores.
+- Rollback: `git checkout --detach ef6a2bc`, build y `up -d app`.
+
 ### 2026-12-18 - Deploy en producción: web mayorista versión 2 en /mayoristas-v2 (`ef6a2bc`, ya en main)
 
 - Deployado el 18/12 a las ~15:25 ART desde `feat/mayoristas-v2` (fast-forward de main `86adbd9` → `ef6a2bc`). Commit anterior guardado en `/opt/iqkids/backups/pre-mayoristas-v2-20261218-1812.commit`.
