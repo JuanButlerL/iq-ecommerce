@@ -35,8 +35,9 @@ export const wholesaleV2ContentSchema = z.object({
     secondaryLabel: text(80),
     imageUrl: url,
     imageAlt: text(200),
-    // La foto va de fondo de toda la portada (con un velo para que se lea el texto) en vez de al costado.
-    imageAsBackground: z.boolean(),
+    // "fondo": la foto va de fondo de toda la portada con un velo, como en /mayoristas (lo que pidió Juan).
+    // "costado": la foto va al lado del texto.
+    imageLayout: z.enum(["fondo", "costado"]),
   }),
   stats: z.array(z.object({ value: text(20), label: text(140) })).max(6),
   products: z.object({
@@ -111,7 +112,7 @@ export const DEFAULT_WHOLESALE_V2_CONTENT: WholesaleV2Content = {
     secondaryLabel: "Ver más detalles",
     imageUrl: `${IMG}/hero-gondola.jpg`,
     imageAlt: "Displays de iQ Kids Maní, Banana y Cacao abiertos, con las barritas a la vista, sobre una góndola",
-    imageAsBackground: false,
+    imageLayout: "fondo",
   },
   stats: [
     { value: "+5.000", label: "familias ya la probaron online y en más de 130 comercios" },

@@ -7,7 +7,6 @@ import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import {
@@ -171,11 +170,12 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
         <ImageSlot label="Foto">
           <ImageField value={hero.imageUrl} onChange={(imageUrl) => patch("hero", { ...hero, imageUrl })} hint="JPG, PNG o WEBP · hasta 8 MB · se recorta en formato 16:10." />
         </ImageSlot>
-        <Checkbox
-          label="Usar la foto de fondo de toda la portada (en vez de al costado)"
-          checked={hero.imageAsBackground}
-          onChange={(event) => patch("hero", { ...hero, imageAsBackground: event.target.checked })}
-        />
+        <Field label="Cómo va la foto">
+          <Select value={hero.imageLayout} onChange={(event) => patch("hero", { ...hero, imageLayout: event.target.value as "fondo" | "costado" })}>
+            <option value="fondo">De fondo de toda la portada (como /mayoristas)</option>
+            <option value="costado">Al costado del texto</option>
+          </Select>
+        </Field>
         <TextField label="Descripción de la foto (para Google y lectores de pantalla)" value={hero.imageAlt} onChange={(imageAlt) => patch("hero", { ...hero, imageAlt })} />
       </Block>
 

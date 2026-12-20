@@ -161,58 +161,62 @@ export default async function WholesaleV2Page() {
       {/* Mismo cartel de arriba que /mayoristas (Admin > Mayoristas > Página), si está cargado. */}
       {content.topbar ? <AnnouncementMarquee text={content.topbar} className="wholesale-topbar bg-brand-pink" /> : null}
 
-      {/* Hero */}
-      <section
-        className={cn("relative overflow-hidden px-5 py-12", page.hero.imageAsBackground && page.hero.imageUrl ? "md:py-20" : "bg-[#FFF0F2]")}
-      >
-        {page.hero.imageAsBackground && page.hero.imageUrl ? (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element -- foto del admin (Página v2). */}
-            <img src={page.hero.imageUrl} alt={page.hero.imageAlt} className="absolute inset-0 h-full w-full object-cover" />
-            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-white/85 via-white/75 to-white/90 md:bg-gradient-to-r md:from-white/95 md:via-white/80 md:to-white/20" />
-          </>
-        ) : null}
-        <div
-          className={cn(
-            "relative mx-auto grid max-w-[1120px] items-center gap-9",
-            !page.hero.imageAsBackground && page.hero.imageUrl && "md:grid-cols-[1.05fr_1fr]",
-          )}
-        >
-          <div className="min-w-0 text-center md:text-left">
-            <h1 className="mb-3.5 text-balance font-display text-[34px] leading-[1.08] md:text-[54px]">{t(page.hero.title)}</h1>
-            {page.hero.subtitle ? <p className="mx-auto max-w-[640px] text-brand-ink/60 md:mx-0">{t(page.hero.subtitle)}</p> : null}
-            <ul className="my-[18px] flex flex-wrap justify-center gap-2 md:justify-start">
-              {page.hero.badges.map((badge) => (
-                <li key={badge} className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-medium">
-                  {t(badge)}
-                </li>
-              ))}
-              {page.hero.highlightBadge ? (
-                <li className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-bold">{t(page.hero.highlightBadge)}</li>
-              ) : null}
-            </ul>
-            {/* Uno al lado del otro y centrados: el primero baja a los productos, el segundo a la info. */}
-            <div className="mx-auto mt-1.5 grid max-w-[440px] grid-cols-2 gap-2.5 md:mx-0 md:flex md:max-w-none md:flex-wrap md:gap-3">
-              {page.hero.primaryLabel ? (
-                <a href="#productos" className={cn(primaryButton, "px-3 text-sm md:px-[22px] md:text-[15px]")}>
-                  {t(page.hero.primaryLabel)}
-                </a>
-              ) : null}
-              {page.hero.secondaryLabel ? (
-                <a href="#detalles" className={cn(outlineButton, "px-3 text-sm md:px-[22px] md:text-[15px]")}>
-                  {t(page.hero.secondaryLabel)}
-                </a>
+      {/* Hero: con la foto de fondo (por defecto), igual que la portada de /mayoristas: texto centrado sobre un velo. */}
+      {(() => {
+        const asBackground = page.hero.imageLayout === "fondo" && Boolean(page.hero.imageUrl);
+        const beside = page.hero.imageLayout === "costado" && Boolean(page.hero.imageUrl);
+        return (
+          <section className={cn("relative overflow-hidden px-5", asBackground ? "py-14 md:py-24" : "bg-[#FFF0F2] py-12")}>
+            {asBackground ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element -- foto del admin (Página v2). */}
+                <img src={page.hero.imageUrl} alt={page.hero.imageAlt} className="absolute inset-0 h-full w-full object-cover" />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,rgba(255,246,247,0.9)_0%,rgba(255,246,247,0.78)_45%,rgba(255,246,247,0.45)_100%)]"
+                />
+              </>
+            ) : null}
+            <div className={cn("relative mx-auto grid max-w-[1120px] items-center gap-9", beside && "md:grid-cols-[1.05fr_1fr]")}>
+              <div className={cn("min-w-0 text-center", beside && "md:text-left", asBackground && "mx-auto max-w-[820px]")}>
+                <h1 className="mb-3.5 text-balance font-display text-[34px] leading-[1.08] md:text-[54px]">{t(page.hero.title)}</h1>
+                {page.hero.subtitle ? (
+                  <p className={cn("mx-auto max-w-[640px] text-brand-ink/70", beside && "md:mx-0")}>{t(page.hero.subtitle)}</p>
+                ) : null}
+                <ul className={cn("my-[18px] flex flex-wrap justify-center gap-2", beside && "md:justify-start")}>
+                  {page.hero.badges.map((badge) => (
+                    <li key={badge} className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-medium">
+                      {t(badge)}
+                    </li>
+                  ))}
+                  {page.hero.highlightBadge ? (
+                    <li className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-bold">{t(page.hero.highlightBadge)}</li>
+                  ) : null}
+                </ul>
+                {/* Uno al lado del otro y centrados; cada texto en una sola línea (la flechita no baja sola). */}
+                <div className={cn("mt-1.5 flex flex-wrap justify-center gap-2.5 md:gap-3", beside && "md:justify-start")}>
+                  {page.hero.primaryLabel ? (
+                    <a href="#productos" className={cn(primaryButton, "whitespace-nowrap px-3 text-[13px] min-[400px]:px-4 min-[400px]:text-sm md:px-[22px] md:text-[15px]")}>
+                      {t(page.hero.primaryLabel)}
+                    </a>
+                  ) : null}
+                  {page.hero.secondaryLabel ? (
+                    <a href="#detalles" className={cn(outlineButton, "whitespace-nowrap px-3 text-[13px] min-[400px]:px-4 min-[400px]:text-sm md:px-[22px] md:text-[15px]")}>
+                      {t(page.hero.secondaryLabel)}
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+              {beside ? (
+                <div className="min-w-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- foto del admin (Página v2). */}
+                  <img src={page.hero.imageUrl} alt={page.hero.imageAlt} className="aspect-[16/10] w-full rounded-3xl object-cover" />
+                </div>
               ) : null}
             </div>
-          </div>
-          {!page.hero.imageAsBackground && page.hero.imageUrl ? (
-            <div className="min-w-0">
-              {/* eslint-disable-next-line @next/next/no-img-element -- foto del admin (Página v2). */}
-              <img src={page.hero.imageUrl} alt={page.hero.imageAlt} className="aspect-[16/10] w-full rounded-3xl object-cover" />
-            </div>
-          ) : null}
-        </div>
-      </section>
+          </section>
+        );
+      })()}
 
       {/* Números: franja rosa, como en /mayoristas (Nico prefirió esa vista). */}
       {page.stats.length > 0 ? (
