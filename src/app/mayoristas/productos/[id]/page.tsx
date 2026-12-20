@@ -152,7 +152,7 @@ export default async function WholesaleProductPage({ params }: { params: Promise
           ) : isTrial ? (
             // El pedido de prueba se elige en la escalera de la versión nueva, que controla que vaya solo y sea una unidad.
             <Link
-              href="/mayoristas-v2#productos"
+              href="/mayoristas#productos"
               className="flex h-12 items-center justify-center rounded-full bg-brand-pink text-sm font-extrabold text-white shadow-soft transition hover:bg-[#ea737d]"
             >
               Elegirlo en la página mayorista

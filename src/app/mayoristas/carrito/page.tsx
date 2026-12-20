@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { hasWholesaleAccess } from "@/features/wholesale/access";
-import { WholesaleCheckout } from "@/features/wholesale/components/wholesale-checkout";
 import { getTrustedWholesaleCustomerIds } from "@/features/wholesale/device";
 import { toWholesaleCustomerProfile } from "@/features/wholesale/identify";
 import { getPublicWholesaleProducts, toWholesaleSaleProduct } from "@/features/wholesale/products";
 import { isPaymentMethodEnabled } from "@/features/wholesale/orders";
 import { getWholesaleContent } from "@/features/wholesale/queries";
 import { getWholesaleSettings, getWholesaleShippingRule } from "@/features/wholesale/settings";
+import { WholesaleV2Checkout } from "@/features/wholesale-v2/components/checkout";
 import { prisma } from "@/lib/db/prisma";
 
 export const metadata: Metadata = {
@@ -16,13 +16,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+// Checkout mayorista (entrega, facturación y pago), como lo pidió Nico en la reunión del 11/12.
 export default async function WholesaleCartPage() {
   const content = await getWholesaleContent();
-
   if (!content.enabled) {
     notFound();
   }
-
   if (!(await hasWholesaleAccess(content))) {
     redirect("/mayoristas");
   }
@@ -40,7 +39,7 @@ export default async function WholesaleCartPage() {
       : [];
 
   return (
-    <WholesaleCheckout
+    <WholesaleV2Checkout
       products={products.map(toWholesaleSaleProduct)}
       settings={{
         minDisplays: settings.minDisplays,

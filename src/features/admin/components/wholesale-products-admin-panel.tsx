@@ -43,7 +43,7 @@ type WholesaleProductItem = {
   kind: WholesaleKind;
   boxDisplays: number;
   components: { productId: string; quantity: number }[];
-  // Versión nueva (/mayoristas-v2).
+  // Pasos de /mayoristas (antes "versión nueva", /mayoristas-v2).
   v2Only: boolean;
   stepNumber: number | null;
   stepName: string;
@@ -261,7 +261,7 @@ function ProductRow({
           <span className="rounded-full bg-brand-pink/10 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-pink">{savedUnitLabel}</span>
           {!product.active ? <span className="rounded-full bg-brand-ink/10 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-ink/60">Oculto</span> : null}
           {product.soldOut ? <span className="rounded-full bg-brand-pink/15 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-pink">Sin stock</span> : null}
-          {product.v2Only ? <span className="rounded-full bg-brand-cyan/30 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-ink">Solo versión nueva</span> : null}
+          {product.v2Only ? <span className="rounded-full bg-brand-cyan/30 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-ink">Oculto en v1</span> : null}
           {product.stepNumber != null ? (
             <span className="rounded-full bg-brand-cyan/30 px-2.5 py-0.5 text-[11px] font-extrabold text-brand-ink">
               Paso {product.stepNumber}
@@ -426,13 +426,13 @@ function ProductRow({
       </div>
 
       <div className="rounded-2xl border border-brand-cyan/40 bg-[#EEF9FE] p-4">
-        <p className="text-sm font-extrabold text-brand-ink">Versión nueva de la web mayorista (/mayoristas-v2)</p>
+        <p className="text-sm font-extrabold text-brand-ink">Paso de la escalera “Optimizá tu compra”</p>
         <p className="mt-0.5 text-xs text-brand-ink/55">
-          Solo se usa en la versión nueva, que está en revisión. Los pasos arman la escalera “Optimizá tu compra”; el envío de cada paso se configura acá.
+          Los productos con número de paso arman la escalera de /mayoristas; el envío de cada paso se configura acá.
         </p>
         <div className="mt-3 space-y-2">
           <Checkbox
-            label="Solo en la versión nueva (no aparece en /mayoristas, pero se puede comprar desde la versión nueva)"
+            label="No mostrarlo en la web anterior (/mayoristas-v1)"
             checked={values.v2Only}
             onChange={(event) => set("v2Only", event.target.checked)}
           />

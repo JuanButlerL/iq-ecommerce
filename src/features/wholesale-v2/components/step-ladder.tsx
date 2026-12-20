@@ -22,7 +22,7 @@ export type V2StepProduct = V2Product & {
   shippingTiers: ShippingTier[];
 };
 
-// Mientras /mayoristas-v2 está en revisión, la ficha y el carrito son los de la web mayorista actual.
+// La ficha (/mayoristas/productos/[id]) y el carrito (/mayoristas/carrito) son los mismos para toda la web mayorista.
 const productHref = (id: string) => `/mayoristas/productos/${id}`;
 
 function perUnitPrice(product: V2Product) {

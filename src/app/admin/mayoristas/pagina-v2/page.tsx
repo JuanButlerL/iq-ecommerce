@@ -1,11 +1,6 @@
-import { WholesaleV2ContentAdminPanel } from "@/features/wholesale-v2/components/content-admin-panel";
-import { getWholesaleV2Content } from "@/features/wholesale-v2/content-store";
-import { requireAdminSection } from "@/lib/auth/admin";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function AdminWholesaleV2PagePage() {
-  await requireAdminSection("wholesale");
-  const content = await getWholesaleV2Content();
-  return <WholesaleV2ContentAdminPanel content={content} />;
+// La "Página v2" pasó a ser Admin > Mayorista > Página con el switch del 20/12/2026.
+export default function AdminWholesaleV2PageRedirect() {
+  redirect("/admin/mayoristas/pagina");
 }

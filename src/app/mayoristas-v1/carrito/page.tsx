@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import { hasWholesaleAccess } from "@/features/wholesale/access";
+import { WholesaleCheckout } from "@/features/wholesale/components/wholesale-checkout";
 import { getTrustedWholesaleCustomerIds } from "@/features/wholesale/device";
 import { toWholesaleCustomerProfile } from "@/features/wholesale/identify";
 import { getPublicWholesaleProducts, toWholesaleSaleProduct } from "@/features/wholesale/products";
@@ -9,7 +10,6 @@ import { isPaymentMethodEnabled } from "@/features/wholesale/orders";
 import { getWholesaleContent } from "@/features/wholesale/queries";
 import { getWholesaleSettings, getWholesaleShippingRule } from "@/features/wholesale/settings";
 import { hasWholesaleV2Access, isWholesaleV2Enabled } from "@/features/wholesale-v2/access";
-import { WholesaleV2Checkout } from "@/features/wholesale-v2/components/checkout";
 import { prisma } from "@/lib/db/prisma";
 
 export const metadata: Metadata = {
@@ -17,19 +17,23 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// Checkout de la versión nueva, con la misma contraseña que /mayoristas-v2 (en revisión).
-export default async function WholesaleV2CartPage() {
+// Checkout de la web mayorista anterior (/mayoristas-v1), con la misma contraseña que esa página.
+export default async function WholesaleV1CartPage() {
   if (!isWholesaleV2Enabled()) {
     notFound();
   }
   if (!(await hasWholesaleV2Access())) {
-    redirect("/mayoristas-v2");
+    redirect("/mayoristas-v1");
   }
 
   const content = await getWholesaleContent();
-  // El pedido se crea con la API de la web mayorista actual: tiene que estar habilitada y accesible.
-  if (!content.enabled || !(await hasWholesaleAccess(content))) {
+
+  if (!content.enabled) {
     notFound();
+  }
+
+  if (!(await hasWholesaleAccess(content))) {
+    redirect("/mayoristas-v1");
   }
 
   const [products, settings, shippingRule, trustedIds] = await Promise.all([
@@ -45,7 +49,7 @@ export default async function WholesaleV2CartPage() {
       : [];
 
   return (
-    <WholesaleV2Checkout
+    <WholesaleCheckout
       products={products.map(toWholesaleSaleProduct)}
       settings={{
         minDisplays: settings.minDisplays,

@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Loader2, RotateCcw } from "lucide-react";
+import { Download, ExternalLink, FileText, Globe, HelpCircle, Loader2, Receipt, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -26,19 +26,38 @@ import {
   type ProfileIcon,
   type WholesaleV2Content,
 } from "@/features/wholesale-v2/content";
+import type { WholesaleContent } from "@/features/wholesale/content";
+import type { PageTabId } from "@/features/wholesale-v2/admin-tabs";
+import { WholesalePublishingPanel } from "@/features/wholesale-v2/components/publishing-panel";
 import { cn } from "@/lib/utils/cn";
 
-const SECTIONS: { id: keyof WholesaleV2Content; label: string }[] = [
+// Pestañas de Admin > Mayorista > Página. Todas menos "Publicación" editan la fila wholesale_page "v2" y se guardan
+// juntas con un solo botón (cambiar de pestaña no pierde lo escrito).
+const PAGE_TABS: { id: PageTabId; label: string; icon: typeof FileText }[] = [
+  { id: "textos", label: "Textos y fotos", icon: FileText },
+  { id: "condiciones", label: "Condiciones y envíos", icon: Receipt },
+  { id: "descargables", label: "Descargables", icon: Download },
+  { id: "preguntas", label: "Preguntas frecuentes", icon: HelpCircle },
+  { id: "publicacion", label: "Publicación y Google", icon: Globe },
+];
+
+// Bloques de "Textos y fotos", en el orden en que aparecen en la página.
+const TEXT_SECTIONS: { id: keyof WholesaleV2Content; label: string }[] = [
   { id: "hero", label: "Portada" },
   { id: "stats", label: "Números" },
-  { id: "products", label: "Productos" },
+  { id: "products", label: "Productos y pasos" },
   { id: "profiles", label: "Para quién es" },
   { id: "reasons", label: "Por qué funciona" },
-  { id: "conditions", label: "Condiciones y envíos" },
   { id: "start", label: "Empezar es simple" },
   { id: "register", label: "Registro" },
-  { id: "kit", label: "Kit para comercios" },
-  { id: "faq", label: "Preguntas" },
+];
+
+// Guía "qué se cambia dónde": lo que no está en esta página vive en otra pantalla del grupo Mayorista.
+const WHERE_TO_EDIT: { what: string; where: string; href: string | null }[] = [
+  { what: "Precios, pasos, fotos y videos de cada producto", where: "Productos y precios", href: "/admin/mayoristas/productos" },
+  { what: "Pedido mínimo y medios de pago", where: "Condiciones", href: "/admin/mayoristas/condiciones" },
+  { what: "Envío gratis y descuento de envío", where: "Envíos", href: "/admin/mayoristas/envios" },
+  { what: "Textos, fotos, descargables y preguntas", where: "Esta página", href: null },
 ];
 
 function Block({ id, title, description, onRestore, children }: { id: string; title: string; description?: string; onRestore: () => void; children: ReactNode }) {
@@ -57,8 +76,17 @@ function Block({ id, title, description, onRestore, children }: { id: string; ti
 
 const TOKEN_HINT = "Podés escribir {prueba}: se reemplaza solo por los displays del paso más chico.";
 
-export function WholesaleV2ContentAdminPanel({ content: initialContent }: { content: WholesaleV2Content }) {
+export function WholesaleV2ContentAdminPanel({
+  content: initialContent,
+  publishing,
+  initialTab = "textos",
+}: {
+  content: WholesaleV2Content;
+  publishing: { content: WholesaleContent; hasAccessPassword: boolean; storeWhatsapp: string | null };
+  initialTab?: PageTabId;
+}) {
   const router = useRouter();
+  const [tab, setTab] = useState<PageTabId>(initialTab);
   const [content, setContent] = useState(initialContent);
   const [saved, setSaved] = useState(() => JSON.stringify(initialContent));
   const [saving, setSaving] = useState(false);
@@ -95,7 +123,7 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
         return;
       }
       setSaved(JSON.stringify(content));
-      setMessage("Cambios guardados. Ya se ven en /mayoristas-v2.");
+      setMessage("Cambios guardados. Ya se ven en /mayoristas.");
       router.refresh();
     } finally {
       setSaving(false);
@@ -108,26 +136,14 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
     <div key={formKey} className="space-y-6 pb-28">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-extrabold uppercase tracking-[0.18em] text-brand-pink">Mayorista · Nueva página</p>
-          <h1 className="font-display text-3xl text-brand-ink md:text-5xl">Página v2</h1>
+          <p className="text-sm font-extrabold uppercase tracking-[0.18em] text-brand-pink">Mayorista</p>
+          <h1 className="font-display text-3xl text-brand-ink md:text-5xl">Página mayorista</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-brand-ink/70 md:text-base">
-            Todos los textos y fotos de /mayoristas-v2. Los precios, pasos y fotos de cada producto se cargan en{" "}
-            <Link href="/admin/mayoristas/productos" className="font-bold text-brand-pink hover:underline">
-              Productos y precios
-            </Link>
-            ; el mínimo, los medios de pago y el envío gratis, en{" "}
-            <Link href="/admin/mayoristas/condiciones" className="font-bold text-brand-pink hover:underline">
-              Condiciones
-            </Link>{" "}
-            y{" "}
-            <Link href="/admin/mayoristas/envios" className="font-bold text-brand-pink hover:underline">
-              Envíos
-            </Link>
-            . Si una lista queda vacía, esa parte no se muestra.
+            Todo lo que se lee en /mayoristas. Elegí qué querés cambiar, editá y tocá “Guardar cambios”. Si una lista queda vacía, esa parte no se muestra.
           </p>
         </div>
         <a
-          href="/mayoristas-v2"
+          href="/mayoristas"
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-extrabold text-brand-ink ring-1 ring-brand-ink/10 hover:ring-brand-pink/40"
@@ -137,12 +153,65 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
         </a>
       </div>
 
-      <nav aria-label="Bloques de la página" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-        {SECTIONS.map((section) => (
+      <Card className="p-5 ring-1 ring-brand-ink/5">
+        <p className="text-sm font-extrabold text-brand-ink">Qué se cambia dónde</p>
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+          {WHERE_TO_EDIT.map((row) => (
+            <li key={row.what} className="rounded-2xl bg-[#fff6f7] px-4 py-3 text-sm">
+              <span className="text-brand-ink/70">{row.what}</span>
+              <span className="mt-0.5 block font-extrabold">
+                {row.href ? (
+                  <Link href={row.href} className="text-brand-pink hover:underline">
+                    Mayorista &gt; {row.where} →
+                  </Link>
+                ) : (
+                  <span className="text-brand-ink">{row.where} ↓</span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <nav aria-label="Qué querés cambiar" role="tablist" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {PAGE_TABS.map((item) => {
+          const Icon = item.icon;
+          const active = item.id === tab;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                setTab(item.id);
+                window.history.replaceState(null, "", `?seccion=${item.id}`);
+              }}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-extrabold transition",
+                active ? "bg-brand-ink text-white" : "bg-white text-brand-ink ring-1 ring-brand-ink/10 hover:ring-brand-pink/40",
+              )}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              {item.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {tab === "publicacion" ? (
+        <WholesalePublishingPanel content={publishing.content} hasAccessPassword={publishing.hasAccessPassword} storeWhatsapp={publishing.storeWhatsapp} />
+      ) : null}
+
+      {tab === "textos" ? (
+      <>
+      <nav aria-label="Bloques de la página" className="-mx-1 flex flex-wrap gap-2 px-1 text-xs">
+        <span className="py-1.5 font-bold text-brand-ink/50">Ir a:</span>
+        {TEXT_SECTIONS.map((section) => (
           <a
             key={section.id}
             href={`#bloque-${section.id}`}
-            className="shrink-0 rounded-full bg-white px-4 py-2 text-sm font-extrabold text-brand-ink ring-1 ring-brand-ink/10 hover:ring-brand-pink/40"
+            className="rounded-full bg-white px-3 py-1.5 font-bold text-brand-ink ring-1 ring-brand-ink/10 hover:ring-brand-pink/40"
           >
             {section.label}
           </a>
@@ -172,7 +241,7 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
         </ImageSlot>
         <Field label="Cómo va la foto">
           <Select value={hero.imageLayout} onChange={(event) => patch("hero", { ...hero, imageLayout: event.target.value as "fondo" | "costado" })}>
-            <option value="fondo">De fondo de toda la portada (como /mayoristas)</option>
+            <option value="fondo">De fondo de toda la portada</option>
             <option value="costado">Al costado del texto</option>
           </Select>
         </Field>
@@ -296,6 +365,39 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
         <TextField label="Descripción de la foto" value={reasons.imageAlt} onChange={(imageAlt) => patch("reasons", { ...reasons, imageAlt })} />
       </Block>
 
+      <Block id="start" title="Empezar es simple" onRestore={() => restore("start")}>
+        <TextField label="Título" value={start.title} onChange={(title) => patch("start", { ...start, title })} />
+        <ListEditor
+          items={start.items}
+          onChange={(items) => patch("start", { ...start, items })}
+          createItem={() => ({ title: "", text: "" })}
+          addLabel="Agregar paso"
+          itemTitle={(item) => item.title}
+          max={5}
+          renderItem={(item, update) => (
+            <div className="grid gap-3 md:grid-cols-2">
+              <TextField label="Título" value={item.title} onChange={(title) => update({ ...item, title })} />
+              <TextField label="Texto" value={item.text} onChange={(text) => update({ ...item, text })} />
+            </div>
+          )}
+        />
+      </Block>
+
+      <Block id="register" title="Registro" onRestore={() => restore("register")}>
+        <div className="grid gap-4 md:grid-cols-2">
+          <TextField label="Título" value={register.title} onChange={(title) => patch("register", { ...register, title })} />
+          <TextField label="Bajada" value={register.lead} onChange={(lead) => patch("register", { ...register, lead })} />
+          <TextField label="Título de la tarjeta" value={register.boxTitle} onChange={(boxTitle) => patch("register", { ...register, boxTitle })} />
+          <TextField label="Botón" value={register.buttonLabel} onChange={(buttonLabel) => patch("register", { ...register, buttonLabel })} />
+        </div>
+        <LinesField label="Pasitos" value={register.chips} onChange={(chips) => patch("register", { ...register, chips })} />
+        <TextField label="Texto" value={register.text} onChange={(text) => patch("register", { ...register, text })} multiline />
+      </Block>
+
+      </>
+      ) : null}
+
+      {tab === "condiciones" ? (
       <Block
         id="conditions"
         title="Condiciones y envíos"
@@ -352,36 +454,9 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
           hint="Uno por renglón. El envío gratis general se agrega solo si está cargado en Envíos."
         />
       </Block>
+      ) : null}
 
-      <Block id="start" title="Empezar es simple" onRestore={() => restore("start")}>
-        <TextField label="Título" value={start.title} onChange={(title) => patch("start", { ...start, title })} />
-        <ListEditor
-          items={start.items}
-          onChange={(items) => patch("start", { ...start, items })}
-          createItem={() => ({ title: "", text: "" })}
-          addLabel="Agregar paso"
-          itemTitle={(item) => item.title}
-          max={5}
-          renderItem={(item, update) => (
-            <div className="grid gap-3 md:grid-cols-2">
-              <TextField label="Título" value={item.title} onChange={(title) => update({ ...item, title })} />
-              <TextField label="Texto" value={item.text} onChange={(text) => update({ ...item, text })} />
-            </div>
-          )}
-        />
-      </Block>
-
-      <Block id="register" title="Registro" onRestore={() => restore("register")}>
-        <div className="grid gap-4 md:grid-cols-2">
-          <TextField label="Título" value={register.title} onChange={(title) => patch("register", { ...register, title })} />
-          <TextField label="Bajada" value={register.lead} onChange={(lead) => patch("register", { ...register, lead })} />
-          <TextField label="Título de la tarjeta" value={register.boxTitle} onChange={(boxTitle) => patch("register", { ...register, boxTitle })} />
-          <TextField label="Botón" value={register.buttonLabel} onChange={(buttonLabel) => patch("register", { ...register, buttonLabel })} />
-        </div>
-        <LinesField label="Pasitos" value={register.chips} onChange={(chips) => patch("register", { ...register, chips })} />
-        <TextField label="Texto" value={register.text} onChange={(text) => patch("register", { ...register, text })} multiline />
-      </Block>
-
+      {tab === "descargables" ? (
       <Block
         id="kit"
         title="Kit para comercios"
@@ -419,7 +494,9 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
           )}
         />
       </Block>
+      ) : null}
 
+      {tab === "preguntas" ? (
       <Block
         id="faq"
         title="Preguntas frecuentes"
@@ -442,7 +519,9 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
           )}
         />
       </Block>
+      ) : null}
 
+      {tab === "publicacion" ? null : (
       <Card className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 p-4 ring-1 ring-brand-ink/5">
         <div className="min-w-0 text-sm">
           {error ? (
@@ -458,6 +537,7 @@ export function WholesaleV2ContentAdminPanel({ content: initialContent }: { cont
           Guardar cambios
         </Button>
       </Card>
+      )}
     </div>
   );
 }

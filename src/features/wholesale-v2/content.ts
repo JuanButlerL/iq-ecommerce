@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Textos e imágenes de /mayoristas-v2, editables en Admin > Mayorista > Página v2. Se guardan en wholesale_page con
+// Textos e imágenes de /mayoristas, editables en Admin > Mayorista > Página. Se guardan en wholesale_page con
 // id "v2" (la fila "default" es la de /mayoristas), así que no hace falta tabla nueva. Precios, mínimos, medios de pago
 // y pasos NO viven acá: salen de los productos y condiciones del admin, para que nunca queden desactualizados.
 //

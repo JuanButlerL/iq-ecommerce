@@ -285,7 +285,7 @@ async function postJson<T>(url: string, body: unknown): Promise<{ ok: true; data
   }
 }
 
-// Checkout de la versión nueva (/mayoristas-v2), como lo pidió Nico en la reunión del 11/12: datos de entrega,
+// Checkout de /mayoristas/carrito (antes /mayoristas-v2/carrito), como lo pidió Nico en la reunión del 11/12: datos de entrega,
 // datos de facturación y pago, en ese orden; entrega en el domicilio o en un expreso (con remito para Willy).
 // Copia del checkout actual para no tocarlo: comparten carrito y API de pedidos.
 export function WholesaleV2Checkout({ products, settings, shippingRule, businessTypes, trustedCustomers }: WholesaleCheckoutProps) {
@@ -717,7 +717,7 @@ export function WholesaleV2Checkout({ products, settings, shippingRule, business
         <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-brand-ink/65">
           Elegí bultos o displays en la página mayorista. El mínimo es de {settings.minDisplays} displays en total y podés combinar productos.
         </p>
-        <Link href="/mayoristas-v2#productos" className={cn(primaryButton, "mt-6")}>
+        <Link href="/mayoristas#productos" className={cn(primaryButton, "mt-6")}>
           Ver productos y precios
         </Link>
       </div>
@@ -865,7 +865,7 @@ export function WholesaleV2Checkout({ products, settings, shippingRule, business
             status={stepStatus(1)}
             summary={stepSummaries[1]}
             onEdit={() => openStep(1)}
-            aside={<Link href="/mayoristas-v2#productos" className={linkButton}>Ver catálogo</Link>}
+            aside={<Link href="/mayoristas#productos" className={linkButton}>Ver catálogo</Link>}
           >
             <ul className="divide-y divide-brand-ink/10">
               {lines.map((line) => {

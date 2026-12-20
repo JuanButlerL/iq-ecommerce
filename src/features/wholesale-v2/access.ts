@@ -3,9 +3,9 @@ import { cookies } from "next/headers";
 
 import { env } from "@/lib/env";
 
-// Acceso a /mayoristas-v2, la versión nueva de la web mayorista que el cliente revisa antes de reemplazar a /mayoristas.
-// La contraseña sale de WHOLESALE_V2_PASSWORD en el .env del servidor. Sin esa variable la página no existe (404),
-// así que deployar este código no publica nada hasta que se carga la contraseña.
+// Acceso a /mayoristas-v1, la web mayorista anterior que queda de respaldo desde el switch del 20/12/2026 (antes
+// protegía a /mayoristas-v2 mientras se revisaba). La contraseña sale de WHOLESALE_V2_PASSWORD en el .env del servidor;
+// sin esa variable la página no existe (404).
 
 export const WHOLESALE_V2_ACCESS_COOKIE = "iq_wholesale_v2_access";
 export const WHOLESALE_V2_ACCESS_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;

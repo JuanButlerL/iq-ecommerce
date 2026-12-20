@@ -327,7 +327,7 @@ export function WholesaleAdminPanel({ content: initialContent, storeWhatsapp, se
       else if (removeAccessPassword) setHasAccessPassword(false);
       setNewAccessPassword("");
       setRemoveAccessPassword(false);
-      setMessage("Cambios guardados. Ya se ven en /mayoristas.");
+      setMessage("Cambios guardados. Ya se ven en /mayoristas-v1.");
       router.refresh();
     } finally {
       setSaving(false);
@@ -353,14 +353,21 @@ export function WholesaleAdminPanel({ content: initialContent, storeWhatsapp, se
     <div key={formKey} className="space-y-6 pb-28">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-extrabold uppercase tracking-[0.18em] text-brand-pink">Mayorista · Landing</p>
+          <p className="text-sm font-extrabold uppercase tracking-[0.18em] text-brand-pink">Mayorista v1 (anterior) · Landing</p>
           <h1 className="font-display text-3xl text-brand-ink md:text-5xl">{section.title}</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-brand-ink/70 md:text-base">
             {section.description} Si una lista queda vacía, esa parte no se muestra en la página.
           </p>
+          <p className="mt-3 max-w-2xl rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900 ring-1 ring-amber-200">
+            Esto es la web mayorista anterior, que quedó de respaldo en /mayoristas-v1 con contraseña. Los textos de la web actual se cambian en{" "}
+            <Link href="/admin/mayoristas/pagina" className="font-bold underline">
+              Mayorista &gt; Página
+            </Link>
+            . Ojo: la publicación, la contraseña, el WhatsApp y la barra superior de acá también valen para /mayoristas.
+          </p>
         </div>
         <a
-          href="/mayoristas"
+          href="/mayoristas-v1"
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-extrabold text-brand-ink ring-1 ring-brand-ink/10 hover:ring-brand-pink/40"
@@ -391,7 +398,7 @@ export function WholesaleAdminPanel({ content: initialContent, storeWhatsapp, se
       {is("general") ? (
         <AdminSection title="General" description="Publicación, SEO, WhatsApp y barra superior.">
         <Checkbox
-          label="Página publicada (si la desactivás, /mayoristas devuelve “página no encontrada”)."
+          label="Web mayorista publicada (si la desactivás, /mayoristas y /mayoristas-v1 devuelven “página no encontrada”)."
           checked={content.enabled}
           onChange={(event) => patch("enabled", event.target.checked)}
         />

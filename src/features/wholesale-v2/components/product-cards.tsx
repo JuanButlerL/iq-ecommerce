@@ -12,7 +12,7 @@ import { formatArs } from "@/lib/utils/currency";
 
 export type V2Product = WholesaleSaleProduct & { theme: WholesaleProductTheme | null };
 
-// Mientras /mayoristas-v2 está en revisión, la ficha y el carrito son los de la web mayorista actual.
+// La ficha (/mayoristas/productos/[id]) y el carrito (/mayoristas/carrito) son los mismos para toda la web mayorista.
 const productHref = (id: string) => `/mayoristas/productos/${id}`;
 
 // Los colores de sabor claros (amarillo, celeste) no se leen como texto: se oscurecen, como en el diseño.

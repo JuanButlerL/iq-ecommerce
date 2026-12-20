@@ -23,6 +23,6 @@ export async function saveWholesaleV2Content(payload: unknown) {
     create: { id: ROW_ID, content: parsed.data },
     update: { content: parsed.data },
   });
-  revalidatePath("/mayoristas-v2");
-  revalidatePath("/admin/mayoristas/pagina-v2");
+  revalidatePath("/mayoristas");
+  revalidatePath("/admin/mayoristas/pagina");
 }

@@ -43,6 +43,7 @@ export function WholesaleV2PasswordGate() {
           <Lock className="h-5 w-5" aria-hidden="true" />
         </span>
         <h1 className="mt-4 font-display text-3xl leading-none text-brand-ink">Mayoristas</h1>
+        <p className="mt-2 text-sm text-brand-ink/60">Versión anterior</p>
         <form onSubmit={handleSubmit} className="mt-6 space-y-3 text-left">
           <label htmlFor="wholesale-v2-password" className="sr-only">
             Contraseña

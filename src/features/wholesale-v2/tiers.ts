@@ -1,4 +1,4 @@
-// Escalones de precio de /mayoristas-v2, calculados con los productos y precios cargados en el admin mayorista.
+// Escalones de precio de /mayoristas, calculados con los productos y precios cargados en el admin mayorista.
 // No hay precios escritos a mano: el escalón "mayorista" sale del bulto más elegido (o del más chico) y el
 // escalón "distribuidor" del bulto más grande con mejor precio por display (hoy, el Combo Distribuidor de 100).
 // Sin dependencias: lo usan la página (servidor) y la calculadora (navegador).

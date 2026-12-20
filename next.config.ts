@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
   // www.iqkids.com.ar/api/whatsapp/webhook and webhooks don't follow redirects.
   async redirects() {
     return [
+      // La versión nueva pasó a ser /mayoristas el 20/12/2026. Solo las rutas exactas: las fotos de
+      // public/mayoristas-v2/*.jpg se siguen sirviendo.
+      { source: "/mayoristas-v2", destination: "/mayoristas", permanent: false },
+      { source: "/mayoristas-v2/carrito", destination: "/mayoristas/carrito", permanent: false },
       {
         source: "/",
         has: [{ type: "host", value: "www.iqkids.com.ar" }],
