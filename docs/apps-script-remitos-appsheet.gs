@@ -61,11 +61,13 @@ function doPost(e) {
     const accountId = String(_get(mv, ['AccountID', 'IDCuenta', 'Account']) || '').trim();
     const acc = accountId ? _findByKeyFlexible(appSS.getSheetByName(APP_SHEETS.ACCOUNTS), accountId, ['AccountID', 'ID', 'IDCuenta']) : null;
     const tr = _getTransport(rSS, movementId);
+    const trId = tr ? String(_get(tr, ['TransportistaID']) || '').trim() : '';
+    const tp = trId ? _findByKeyFlexible(rSS.getSheetByName('transportistas'), trId, ['TransportistaID', 'ID']) : null;
 
     const key = PropertiesService.getScriptProperties().getProperty('WEB_REMITO_KEY');
     if (!key) return _json({ ok: false, error: 'MISSING_WEB_REMITO_KEY' });
 
-    const body = _buildWebRemitoPayload_(movementId, mv, acc, tr, lines, materialsMap);
+    const body = _buildWebRemitoPayload_(movementId, mv, acc, tr, tp, lines, materialsMap);
     body.key = key;
     const res = UrlFetchApp.fetch(WEB_REMITO.API_URL, {
       method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true,
@@ -111,7 +113,7 @@ function doPost(e) {
   }
 }
 
-function _buildWebRemitoPayload_(movementId, mv, acc, tr, lines, materialsMap) {
+function _buildWebRemitoPayload_(movementId, mv, acc, tr, tp, lines, materialsMap) {
   const pick = (obj, keys) => (obj ? String(_get(obj, keys) || '').trim() : '');
   const name = pick(acc, ['RazonSocial', 'NombreFantasia']) || pick(mv, ['NombreCliente']) || '(sin cliente)';
   const cuit = pick(acc, ['CUIT']) || pick(mv, ['dni_cuit']);
@@ -126,16 +128,34 @@ function _buildWebRemitoPayload_(movementId, mv, acc, tr, lines, materialsMap) {
   if (!address) address = pick(mv, ['direccionEntregaPedido']) || pick(acc, ['DireccionEntregaTexto']);
 
   const modalidad = pick(tr, ['Modalidad']);
-  const transportista = pick(tr, ['TransportistaRazon']);
-  const transportistaCuit = pick(tr, ['TransportistaCUIT']);
-  const chofer = [pick(tr, ['ChoferNombre']), pick(tr, ['ChoferDNI']) ? 'DNI ' + pick(tr, ['ChoferDNI']) : ''].filter(String).join(' ');
-  const vehiculo = [pick(tr, ['Vehiculo']), pick(tr, ['Patente'])].filter(String).join(' ');
-  const deliveryLines = [
-    transportista ? 'Transporte: ' + transportista + (transportistaCuit ? ' (CUIT ' + transportistaCuit + ')' : '') : '',
-    chofer ? 'Chofer: ' + chofer : '',
-    vehiculo ? 'Vehículo: ' + vehiculo : '',
-    pick(tr, ['Observaciones']) || pick(mv, ['entrega_observaciones']),
-  ].filter(String).slice(0, 4);
+  const transportista = pick(tr, ['TransportistaRazon']) || pick(tp, ['RazonSocial']);
+  const transportistaCuit = pick(tr, ['TransportistaCUIT']) || pick(tp, ['CUIT']);
+  const observaciones = pick(tr, ['Observaciones']) || pick(mv, ['entrega_observaciones']);
+  const isExpreso = /expreso/i.test(modalidad) || /expreso/i.test(pick(tp, ['Tipo']));
+  let delivery;
+  if (isExpreso) {
+    // Igual que la web: el paquete va al deposito del expreso y el cliente lo retira ahi.
+    const expresoAddress = [
+      pick(tp, ['Direccion']), pick(tp, ['Localidad']), pick(tp, ['Provincia']),
+      pick(tp, ['CP']) ? 'CP ' + pick(tp, ['CP']) : '', pick(tp, ['Telefono']) ? 'Tel. ' + pick(tp, ['Telefono']) : '',
+    ].filter(String).join(', ');
+    delivery = {
+      title: 'Entrega en expreso. El destinatario retira por depósito.',
+      lines: ['Expreso: ' + (transportista || '-') + (transportistaCuit ? ' (CUIT ' + transportistaCuit + ')' : ''), expresoAddress, observaciones].filter(String).slice(0, 4),
+    };
+  } else {
+    const chofer = [pick(tr, ['ChoferNombre']), pick(tr, ['ChoferDNI']) ? 'DNI ' + pick(tr, ['ChoferDNI']) : ''].filter(String).join(' ');
+    const vehiculo = [pick(tr, ['Vehiculo']), pick(tr, ['Patente'])].filter(String).join(' ');
+    delivery = {
+      title: modalidad ? 'Entrega: ' + modalidad + '.' : 'Entrega a cargo de IKIFOODS SRL.',
+      lines: [
+        transportista ? 'Transporte: ' + transportista + (transportistaCuit ? ' (CUIT ' + transportistaCuit + ')' : '') : '',
+        chofer ? 'Chofer: ' + chofer : '',
+        vehiculo ? 'Vehículo: ' + vehiculo : '',
+        observaciones,
+      ].filter(String).slice(0, 4),
+    };
+  }
 
   return {
     movementId: movementId,
@@ -147,7 +167,7 @@ function _buildWebRemitoPayload_(movementId, mv, acc, tr, lines, materialsMap) {
       email: pick(mv, ['cuentas_email']) || pick(acc, ['Contacto_Email']),
       phone: pick(mv, ['Telefono']) || pick(acc, ['Contacto_Telefono']),
     },
-    delivery: { title: modalidad ? 'Entrega: ' + modalidad + '.' : 'Entrega a cargo de IKIFOODS SRL.', lines: deliveryLines },
+    delivery: delivery,
     rows: _buildWebRemitoRows_(lines, materialsMap),
   };
 }
