@@ -200,11 +200,10 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
         const asBackground = page.hero.imageLayout === "fondo" && Boolean(page.hero.imageUrl);
         const beside = page.hero.imageLayout === "costado" && Boolean(page.hero.imageUrl);
         return (
-          <section className={cn("relative overflow-hidden px-5", asBackground ? "flex min-h-[420px] items-center py-14 md:min-h-[520px] md:py-20 lg:min-h-[620px] lg:bg-[#FFF6F7] lg:py-16" : "bg-[#FFF0F2] py-12")}>
+          <section className={cn("relative overflow-hidden px-5", asBackground ? "flex min-h-[420px] items-center py-14 md:min-h-[520px] md:py-20 lg:min-h-[580px] lg:py-16" : "bg-[#FFF0F2] py-12")}>
             {asBackground ? (
-              // En la compu la foto va en un recuadro de hasta 1400 px con bordes redondeados: no se estira más que su tamaño
-              // real (no se ve borrosa ni tan zoomeada). En el celular ocupa todo el fondo.
-              <div className="absolute inset-0 overflow-hidden lg:inset-y-6 lg:left-1/2 lg:w-[min(1400px,calc(100%-48px))] lg:-translate-x-1/2 lg:rounded-[32px]">
+              // Foto de fondo a todo el ancho (Juan: nada de recuadros), en compu y celular.
+              <div className="absolute inset-0 overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element -- foto del admin (Página). */}
                 <picture>
                   {page.hero.desktopImageUrl ? <source media="(min-width: 1024px)" srcSet={page.hero.desktopImageUrl} /> : null}
