@@ -41,9 +41,14 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-function Section({ id, white, children, className }: { id?: string; white?: boolean; children: ReactNode; className?: string }) {
+// Fondos como en la home minorista: blanco y, entre los de color, rosado / crema, alternados según las secciones
+// que realmente se muestran (si una queda vacía en el admin, no quedan dos fondos iguales pegados).
+type SectionTone = "white" | "pink" | "cream";
+const TONE_BACKGROUND: Record<SectionTone, string> = { white: "bg-white", pink: "bg-[#FFF6F7]", cream: "bg-[#FFFAF0]" };
+
+function Section({ id, tone, children, className }: { id?: string; tone: SectionTone; children: ReactNode; className?: string }) {
   return (
-    <section id={id} className={cn("scroll-mt-24 px-5 py-10 md:py-14", white ? "bg-white" : "bg-[#FFF8F9]", className)}>
+    <section id={id} className={cn("scroll-mt-24 px-5 py-10 md:py-12 lg:py-14", TONE_BACKGROUND[tone], className)}>
       <div className="mx-auto max-w-[1120px]">{children}</div>
     </section>
   );
@@ -165,8 +170,28 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
       : `Con IVA incluido: ${formatArs(mayorista.perBultoArs)} por bulto.`
     : "Con IVA incluido, en cada producto.");
 
+  // Blanco / color alternados; entre los de color, rosado y crema (como la home minorista).
+  const sectionOrder = [
+    ["productos", true],
+    ["perfiles", page.profiles.items.length > 0],
+    ["detalles", page.reasons.items.length > 0],
+    ["envios", true],
+    ["empezar", page.start.items.length > 0],
+    ["registro", true],
+    ["kit", page.kit.items.length > 0],
+    ["faq", true],
+  ] as const;
+  const tones: Partial<Record<(typeof sectionOrder)[number][0], SectionTone>> = {};
+  let toneIndex = 0;
+  for (const [key, shown] of sectionOrder) {
+    if (!shown) continue;
+    tones[key] = toneIndex % 2 === 0 ? "white" : toneIndex % 4 === 1 ? "pink" : "cream";
+    toneIndex += 1;
+  }
+  const tone = (key: (typeof sectionOrder)[number][0]) => tones[key] ?? "white";
+
   return (
-    <div className="bg-[#FFF8F9] text-brand-ink">
+    <div className="bg-white text-brand-ink">
       {/* Cartel de arriba (Admin > Mayorista > Landing), si está cargado. */}
       {content.topbar ? <AnnouncementMarquee text={content.topbar} className="wholesale-topbar bg-brand-pink" /> : null}
 
@@ -175,18 +200,21 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
         const asBackground = page.hero.imageLayout === "fondo" && Boolean(page.hero.imageUrl);
         const beside = page.hero.imageLayout === "costado" && Boolean(page.hero.imageUrl);
         return (
-          <section className={cn("relative overflow-hidden px-5", asBackground ? "py-14 md:py-24" : "bg-[#FFF0F2] py-12")}>
+          <section className={cn("relative overflow-hidden px-5", asBackground ? "flex min-h-[420px] items-center py-14 md:min-h-[520px] md:py-20 lg:min-h-[min(78vh,680px)]" : "bg-[#FFF0F2] py-12")}>
             {asBackground ? (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element -- foto del admin (Página v2). */}
-                <img src={page.hero.imageUrl} alt={page.hero.imageAlt} className="absolute inset-0 h-full w-full object-cover" />
+                <picture>
+                  {page.hero.desktopImageUrl ? <source media="(min-width: 1024px)" srcSet={page.hero.desktopImageUrl} /> : null}
+                  <img src={page.hero.imageUrl} alt={page.hero.imageAlt} className="absolute inset-0 h-full w-full object-cover object-center" />
+                </picture>
                 <div
                   aria-hidden="true"
                   className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,rgba(255,246,247,0.9)_0%,rgba(255,246,247,0.78)_45%,rgba(255,246,247,0.45)_100%)]"
                 />
               </>
             ) : null}
-            <div className={cn("relative mx-auto grid max-w-[1120px] items-center gap-9", beside && "md:grid-cols-[1.05fr_1fr]")}>
+            <div className={cn("relative mx-auto grid w-full max-w-[1120px] items-center gap-9", beside && "md:grid-cols-[1.05fr_1fr]")}>
               <div className={cn("min-w-0 text-center", beside && "md:text-left", asBackground && "mx-auto max-w-[820px]")}>
                 <h1 className="mb-3.5 text-balance font-display text-[34px] leading-[1.08] md:text-[54px]">{t(page.hero.title)}</h1>
                 {page.hero.subtitle ? (
@@ -242,7 +270,7 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
       ) : null}
 
       {/* Productos y precios */}
-      <Section id="productos" white>
+      <Section id="productos" tone={tone("productos")}>
         {justRegistered ? (
           <div role="status" className="mb-6 rounded-[22px] bg-brand-mint/40 px-6 py-5 text-brand-ink">
             <p className="text-base font-extrabold">¡Listo, ya estás registrado!</p>
@@ -323,13 +351,11 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
             </Box>
           ) : null}
         </div>
-        <WholesaleCartPruner productIds={products.map((product) => product.id)} />
-        <WholesaleOrderBar products={products} minDisplays={wholesaleSettings.minDisplays} />
       </Section>
 
       {/* Perfiles */}
       {page.profiles.items.length > 0 ? (
-        <Section>
+        <Section tone={tone("perfiles")}>
           <Heading title={t(page.profiles.title)} />
           <WholesaleV2BusinessProfiles items={page.profiles.items.map((item) => ({ ...item, title: t(item.title), text: t(item.text), tag: t(item.tag) }))} />
         </Section>
@@ -337,7 +363,7 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
 
       {/* Razones */}
       {page.reasons.items.length > 0 ? (
-        <Section id="detalles" white>
+        <Section id="detalles" tone={tone("detalles")}>
           <Heading title={t(page.reasons.title)} />
           <div className={cn("grid items-center gap-7", page.reasons.imageUrl && "md:grid-cols-2")}>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -354,7 +380,7 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
       ) : null}
 
       {/* Condiciones */}
-      <Section id="envios">
+      <Section id="envios" tone={tone("envios")}>
         <Heading title={t(page.conditions.title)} />
         <div className="grid gap-6 md:grid-cols-2">
           <Box>
@@ -402,7 +428,7 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
 
       {/* Pasos */}
       {page.start.items.length > 0 ? (
-        <Section white>
+        <Section tone={tone("empezar")}>
           <Heading title={t(page.start.title)} />
           <ol className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
             {page.start.items.map((step, index) => (
@@ -417,7 +443,7 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
       ) : null}
 
       {/* Registro */}
-      <Section id="registro">
+      <Section id="registro" tone={tone("registro")}>
         <Heading title={t(page.register.title)} lead={t(page.register.lead) || undefined} />
         <Box className="max-w-[640px]">
           <h3 className="font-display text-[22px]">{t(page.register.boxTitle)}</h3>
@@ -439,7 +465,7 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
 
       {/* Kit */}
       {page.kit.items.length > 0 ? (
-        <Section id="kit">
+        <Section id="kit" tone={tone("kit")}>
           <Heading title={t(page.kit.title)} lead={t(page.kit.lead) || undefined} />
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             {page.kit.items.map((item, index) => {
@@ -468,7 +494,7 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
       ) : null}
 
       {/* FAQ */}
-      <Section id="faq">
+      <Section id="faq" tone={tone("faq")}>
         <Heading title={t(page.faq.title)} />
         <div className="space-y-2.5">
           {[
@@ -498,6 +524,9 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
             ))}
         </div>
       </Section>
+
+      <WholesaleCartPruner productIds={products.map((product) => product.id)} />
+      <WholesaleOrderBar products={products} minDisplays={wholesaleSettings.minDisplays} />
     </div>
   );
 }

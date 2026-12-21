@@ -242,6 +242,14 @@ export function WholesaleV2ContentAdminPanel({
         <ImageSlot label="Foto">
           <ImageField value={hero.imageUrl} onChange={(imageUrl) => patch("hero", { ...hero, imageUrl })} hint="JPG, PNG o WEBP · hasta 8 MB · se recorta en formato 16:10." />
         </ImageSlot>
+        <ImageSlot label="Foto para compu (opcional)">
+          <ImageField
+            value={hero.desktopImageUrl}
+            onChange={(desktopImageUrl) => patch("hero", { ...hero, desktopImageUrl })}
+            hint="Horizontal, ideal 1920 × 900 px, para que en pantallas anchas se vea entera. Vacía = usa la foto de arriba."
+            removable
+          />
+        </ImageSlot>
         <Field label="Cómo va la foto">
           <Select value={hero.imageLayout} onChange={(event) => patch("hero", { ...hero, imageLayout: event.target.value as "fondo" | "costado" })}>
             <option value="fondo">De fondo de toda la portada</option>

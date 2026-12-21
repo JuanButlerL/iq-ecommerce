@@ -34,6 +34,8 @@ export const wholesaleV2ContentSchema = z.object({
     primaryLabel: text(60),
     secondaryLabel: text(80),
     imageUrl: url,
+    // Opcional: foto horizontal solo para la compu (1920 × 900). Vacía = usa la misma foto en todos lados.
+    desktopImageUrl: url,
     imageAlt: text(200),
     // "fondo": la foto va de fondo de toda la portada con un velo, como en /mayoristas (lo que pidió Juan).
     // "costado": la foto va al lado del texto.
@@ -113,6 +115,7 @@ export const DEFAULT_WHOLESALE_V2_CONTENT: WholesaleV2Content = {
     primaryLabel: "Quiero vender iQ Kids →",
     secondaryLabel: "Ver más detalles",
     imageUrl: `${IMG}/hero-gondola.jpg`,
+    desktopImageUrl: "",
     imageAlt: "Displays de iQ Kids Maní, Banana y Cacao abiertos, con las barritas a la vista, sobre una góndola",
     imageLayout: "fondo",
   },
