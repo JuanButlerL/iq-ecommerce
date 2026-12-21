@@ -2,6 +2,7 @@ import { cache } from "react";
 import { OrderStatus, PaymentMethod, PaymentStatus, Prisma, SalesChannel, SyncStatus } from "@prisma/client";
 
 import { PAYMENT_METHOD_LABELS } from "@/features/orders/labels";
+import { countComponentDisplays, parseComponentsSnapshot } from "@/features/wholesale/bundles";
 import { prisma } from "@/lib/db/prisma";
 import {
   addArgentinaDays,
@@ -14,6 +15,24 @@ import {
   getArgentinaStartOfDay,
   getArgentinaStartOfMonth,
 } from "@/lib/utils/datetime";
+
+// Cajitas (displays) reales de un renglón del pedido: el "3 Cajitas (...)" cuenta 3 y un bulto mayorista cuenta
+// sus displays (10, 30, 100). Antes se sumaba la cantidad de renglones y el promedio por pedido daba de menos.
+type DisplayCountItem = { quantity: number; productNameSnapshot?: string; wholesaleComponents?: unknown };
+
+const PACK_NAME_PATTERN = /^\s*(\d+)\s*(?:x\s*)?(?:cajitas?|cajas?|displays?)\b/i;
+
+export function itemDisplays(item: DisplayCountItem) {
+  const components = parseComponentsSnapshot(item.wholesaleComponents);
+  if (components) return countComponentDisplays(components) * item.quantity;
+  const pack = item.productNameSnapshot?.match(PACK_NAME_PATTERN);
+  const perUnit = pack ? Number(pack[1]) : 1;
+  return (perUnit > 0 && perUnit <= 1000 ? perUnit : 1) * item.quantity;
+}
+
+function orderDisplays(items: DisplayCountItem[]) {
+  return items.reduce((acc, item) => acc + itemDisplays(item), 0);
+}
 
 export type OrderFilters = {
   search?: string;
@@ -94,7 +113,7 @@ type DashboardSeriesOrder = {
   discountArs: number;
   paymentMethodDiscountArs: number;
   totalArs: number;
-  items: Array<{ quantity: number }>;
+  items: DisplayCountItem[];
 };
 
 export type DashboardOrderStatusFilter = "ALL" | "CONFIRMED" | "PENDING";
@@ -132,7 +151,7 @@ function buildDashboardTimeSeries(inputOrders: DashboardSeriesOrder[], now: Date
 
   for (const order of inputOrders) {
     const orderRevenue = order.totalArs;
-    const orderUnits = order.items.reduce((acc, item) => acc + item.quantity, 0);
+    const orderUnits = orderDisplays(order.items);
     const dayKey = getArgentinaDateKey(order.createdAt);
     const monthKey = getArgentinaMonthKey(order.createdAt);
     const day = dailyMap.get(dayKey);
@@ -235,7 +254,7 @@ type DashboardMonthlyPoint = { label: string; year: number; orders: number; reve
 // "Mes" chart. Uses the same totals as before (totalArs, units, order count); only
 // the time window changes. Always at least 6 months, capped at 60 bars.
 function buildMonthlyHistory(
-  historyOrders: Array<{ createdAt: Date; totalArs: number; items: Array<{ quantity: number }> }>,
+  historyOrders: Array<{ createdAt: Date; totalArs: number; items: DisplayCountItem[] }>,
   now: Date,
 ): DashboardMonthlyPoint[] {
   const current = getArgentinaDateParts(now);
@@ -260,7 +279,7 @@ function buildMonthlyHistory(
     if (month) {
       month.orders += 1;
       month.revenue += order.totalArs;
-      month.units += order.items.reduce((acc, item) => acc + item.quantity, 0);
+      month.units += orderDisplays(order.items);
     }
   }
 
@@ -344,7 +363,7 @@ export const getAdminDashboardAnalyticsByStatus = cache(async (
       select: {
         createdAt: true,
         totalArs: true,
-        items: { select: { quantity: true } },
+        items: { select: { quantity: true, productNameSnapshot: true, wholesaleComponents: true } },
       },
       orderBy: { createdAt: "asc" },
     }),
@@ -359,7 +378,7 @@ export const getAdminDashboardAnalyticsByStatus = cache(async (
   const buildRevenue = (items: typeof orders) => items.reduce((acc, order) => acc + getNetProductsRevenue(order), 0);
   const buildGrossRevenue = (items: typeof orders) => items.reduce((acc, order) => acc + order.totalArs, 0);
   const buildUnits = (items: typeof orders) =>
-    items.reduce((acc, order) => acc + order.items.reduce((itemAcc, item) => itemAcc + item.quantity, 0), 0);
+    items.reduce((acc, order) => acc + orderDisplays(order.items), 0);
   const buildDiscounts = (items: typeof orders) =>
     items.reduce((acc, order) => acc + order.discountArs + order.paymentMethodDiscountArs, 0);
 
@@ -391,7 +410,7 @@ export const getAdminDashboardAnalyticsByStatus = cache(async (
 
   for (const order of orders) {
     const orderRevenue = order.totalArs;
-    const orderUnits = order.items.reduce((acc, item) => acc + item.quantity, 0);
+    const orderUnits = orderDisplays(order.items);
     const dayKey = getArgentinaDateKey(order.createdAt);
     const day = dailyMap.get(dayKey);
 
@@ -447,6 +466,8 @@ export const getAdminDashboardAnalyticsByStatus = cache(async (
   const monthGrossRevenue = buildGrossRevenue(monthOrders);
   const monthOrderCount = monthOrders.length;
   const monthUnits = buildUnits(monthOrders);
+  const retailMonthOrders = monthOrders.filter((order) => order.channel !== SalesChannel.WHOLESALE);
+  const retailMonthUnits = buildUnits(retailMonthOrders);
   const monthShipping = monthOrders.reduce((acc, order) => acc + order.shippingArs, 0);
   const actionableRecoveryOrders = recoveryCandidates
     .filter((order) => {
@@ -498,6 +519,8 @@ export const getAdminDashboardAnalyticsByStatus = cache(async (
       averagePaidTicket: monthOrderCount ? Math.round(monthGrossRevenue / monthOrderCount) : 0,
       averageShipping: monthOrderCount ? Math.round(monthShipping / monthOrderCount) : 0,
       averageUnits: monthOrderCount ? Number((monthUnits / monthOrderCount).toFixed(1)) : 0,
+      wholesaleMonthUnits: monthUnits - retailMonthUnits,
+      retailAverageUnits: retailMonthOrders.length ? Number((retailMonthUnits / retailMonthOrders.length).toFixed(1)) : 0,
       activeProducts,
       syncPending,
     },

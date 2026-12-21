@@ -137,7 +137,11 @@ export default async function AdminDashboardPage({
             minimumFractionDigits: analytics.totals.averageUnits % 1 === 0 ? 0 : 1,
             maximumFractionDigits: 1,
           })}
-          helper={`${analytics.totals.monthUnits.toLocaleString("es-AR")} unidades vendidas`}
+          helper={
+            analytics.totals.wholesaleMonthUnits > 0
+              ? `${analytics.totals.monthUnits.toLocaleString("es-AR")} cajitas (${analytics.totals.wholesaleMonthUnits.toLocaleString("es-AR")} mayorista) · minorista ${analytics.totals.retailAverageUnits.toLocaleString("es-AR", { maximumFractionDigits: 1 })}`
+              : `${analytics.totals.monthUnits.toLocaleString("es-AR")} cajitas vendidas`
+          }
         />
       </section>
 
