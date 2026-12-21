@@ -267,18 +267,19 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
 
         {steps.length > 0 ? (
           <>
-            <div className="mb-4 flex max-w-[640px] flex-col gap-3">
+            <div className="mb-4 flex flex-col gap-3">
               {page.products.ladderEyebrow ? (
                 <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-brand-pink">{t(page.products.ladderEyebrow)}</p>
               ) : null}
-              <h3 className="font-display text-[32px] font-normal leading-[1.1] md:text-[48px]">{t(page.products.ladderTitle)}</h3>
-              {page.products.ladderText ? <p className="text-[15px] leading-normal text-brand-ink/70">{t(page.products.ladderText)}</p> : null}
+              <h3 className="text-balance font-display text-[30px] font-normal leading-[1.1] md:text-[40px] lg:text-[44px]">{t(page.products.ladderTitle)}</h3>
+              {page.products.ladderText ? <p className="max-w-[760px] text-[15px] leading-normal text-brand-ink/70">{t(page.products.ladderText)}</p> : null}
             </div>
             <WholesaleV2StepLadder
               steps={steps}
               freeShippingFromArs={wholesaleSettings.freeShippingThresholdArs ?? null}
               pvpPerBar={page.products.pvpPerBar}
               badgeMode={page.products.badgeMode}
+              markupByProduct={page.products.markupByProduct}
             />
             {otherProducts.length > 0 ? (
               <div className="mt-12">

@@ -45,6 +45,7 @@ function StepCard({
   freeShippingFromArs,
   pvpPerBar,
   badgeMode,
+  markupOverride,
 }: {
   product: V2StepProduct;
   basePerUnit: number;
@@ -53,6 +54,7 @@ function StepCard({
   freeShippingFromArs: number | null;
   pvpPerBar: number;
   badgeMode: BadgeMode;
+  markupOverride?: number;
 }) {
   const { items } = useHydratedWholesaleCart();
   const setQuantity = useWholesaleCartStore((state) => state.setQuantity);
@@ -71,8 +73,9 @@ function StepCard({
       : describeShippingTiers(product.shippingTiers, isBulto ? { one: "bulto", many: "bultos" } : { one: "unidad", many: "unidades" });
   const maxQuantity = product.maxPerOrder ?? Infinity;
 
-  // Margen del comercio sobre el PVP sugerido (markup sobre el costo por barrita).
-  const markup = pvpPerBar > 0 && perUnit > 0 ? Math.round(((pvpPerBar - perUnit) / perUnit) * 100) : 0;
+  // Margen del comercio sobre el PVP sugerido (markup sobre el costo por barrita), o el % que Nico cargó para este paso.
+  const hasOverride = markupOverride != null;
+  const markup = hasOverride ? Math.round(markupOverride) : pvpPerBar > 0 && perUnit > 0 ? Math.round(((pvpPerBar - perUnit) / perUnit) * 100) : 0;
   const showSaving = badgeMode !== "margen" && saving > 0;
   const showMarkup = badgeMode !== "ahorro" && markup > 0;
 
@@ -133,7 +136,7 @@ function StepCard({
             ) : null}
             {showMarkup ? (
               <span className="rounded-full bg-[#E7F6EE] px-2.5 py-1 text-xs font-extrabold text-[#1F7A55]">
-                Ganás {markup}% · PVP {formatUnitPrice(pvpPerBar)}
+                Ganás {markup}%{!hasOverride && pvpPerBar > 0 ? ` · PVP ${formatUnitPrice(pvpPerBar)}` : ""}
               </span>
             ) : null}
           </>
@@ -252,11 +255,13 @@ export function WholesaleV2StepLadder({
   freeShippingFromArs = null,
   pvpPerBar = 0,
   badgeMode = "ahorro",
+  markupByProduct = {},
 }: {
   steps: V2StepProduct[];
   freeShippingFromArs?: number | null;
   pvpPerBar?: number;
   badgeMode?: BadgeMode;
+  markupByProduct?: Record<string, number>;
 }) {
   const { items } = useHydratedWholesaleCart();
   const trialIds = new Set(steps.filter((step) => step.goesAlone || step.firstPurchaseOnly).map((step) => step.id));
@@ -293,6 +298,7 @@ export function WholesaleV2StepLadder({
               freeShippingFromArs={freeShippingFromArs}
               pvpPerBar={pvpPerBar}
               badgeMode={badgeMode}
+              markupOverride={markupByProduct[step.id]}
             />
           ))}
         </div>
@@ -301,7 +307,7 @@ export function WholesaleV2StepLadder({
       <p className="mt-4 text-center text-xs leading-normal text-brand-ink/60">
         Precios con IVA incluido. Cada display trae {steps[0]?.unitsPerDisplay ?? 12} barritas. Elegí un paso por pedido.
         {badgeMode !== "margen" ? ` El porcentaje de ahorro se compara con el precio por barrita del Paso ${steps[0]?.stepNumber ?? 1}.` : ""}
-        {badgeMode !== "ahorro" && pvpPerBar > 0 ? ` "Ganás" es tu margen sobre el costo vendiendo cada barrita a ${formatUnitPrice(pvpPerBar)} (PVP sugerido).` : ""}
+        {badgeMode !== "ahorro" && pvpPerBar > 0 ? ` "Ganás" es tu margen sobre el costo vendiendo cada barrita a ${formatUnitPrice(pvpPerBar)} (PVP sugerido).` : badgeMode !== "ahorro" && Object.keys(markupByProduct).length > 0 ? ` "Ganás" es tu margen sobre el costo.` : ""}
       </p>
     </div>
   );

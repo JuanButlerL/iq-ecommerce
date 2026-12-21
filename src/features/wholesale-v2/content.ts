@@ -52,6 +52,8 @@ export const wholesaleV2ContentSchema = z.object({
     pvpPerBar: z.number().min(0).max(1_000_000),
     // Qué etiqueta muestran las tarjetas de los pasos: ahorro contra el Paso 1, margen sobre el PVP, o las dos.
     badgeMode: z.enum(["ahorro", "margen", "ambos"]),
+    // % de margen que se muestra en un paso puntual (id del producto → %). Sin dato, se calcula con el PVP sugerido.
+    markupByProduct: z.record(z.string().max(64), z.number().min(0).max(1000)),
   }),
   profiles: z.object({
     title: text(120),
@@ -136,6 +138,7 @@ export const DEFAULT_WHOLESALE_V2_CONTENT: WholesaleV2Content = {
       "Empezá con poco y, a medida que tus clientes las eligen, cada barrita te sale menos. Mientras más avanzás, mejor precio por unidad.",
     pvpPerBar: 0,
     badgeMode: "ahorro",
+    markupByProduct: {},
   },
   profiles: {
     title: "Pensado para negocios como el tuyo",

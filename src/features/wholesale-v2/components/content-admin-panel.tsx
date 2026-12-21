@@ -30,6 +30,7 @@ import type { WholesaleContent } from "@/features/wholesale/content";
 import type { PageTabId } from "@/features/wholesale-v2/admin-tabs";
 import { WholesalePublishingPanel } from "@/features/wholesale-v2/components/publishing-panel";
 import { cn } from "@/lib/utils/cn";
+import { formatArs } from "@/lib/utils/currency";
 
 // Pestañas de Admin > Mayorista > Página. Todas menos "Publicación" editan la fila wholesale_page "v2" y se guardan
 // juntas con un solo botón (cambiar de pestaña no pierde lo escrito).
@@ -80,7 +81,9 @@ export function WholesaleV2ContentAdminPanel({
   content: initialContent,
   publishing,
   initialTab = "textos",
+  steps = [],
 }: {
+  steps?: { id: string; name: string; perUnit: number }[];
   content: WholesaleV2Content;
   publishing: { content: WholesaleContent; hasAccessPassword: boolean; storeWhatsapp: string | null };
   initialTab?: PageTabId;
@@ -313,6 +316,48 @@ export function WholesaleV2ContentAdminPanel({
             />
           </Field>
         </div>
+        {steps.length > 0 ? (
+          <div className="space-y-2">
+            <p className="text-sm font-bold text-brand-ink">% de margen de cada paso</p>
+            <p className="text-xs text-brand-ink/55">
+              Escribí el % que querés mostrar en “Ganás X%”. Vacío = se calcula solo con el PVP sugerido. Se ve si en “Qué mostrar” elegiste margen o las dos.
+            </p>
+            <div className="divide-y divide-brand-ink/5 rounded-2xl bg-[#fff6f7] px-4">
+              {steps.map((step) => {
+                const auto = products.pvpPerBar > 0 && step.perUnit > 0 ? Math.round(((products.pvpPerBar - step.perUnit) / step.perUnit) * 100) : null;
+                const current = products.markupByProduct[step.id];
+                return (
+                  <label key={step.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
+                    <span className="min-w-0">
+                      <span className="font-bold text-brand-ink">{step.name}</span>
+                      <span className="block text-xs text-brand-ink/55">
+                        {formatArs(Math.round(step.perUnit))} por barrita{auto != null ? ` · con el PVP daría ${auto}%` : ""}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <Input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={1000}
+                        className="w-24"
+                        value={current ?? ""}
+                        placeholder={auto != null ? String(auto) : "—"}
+                        onChange={(event) => {
+                          const next = { ...products.markupByProduct };
+                          if (event.target.value === "") delete next[step.id];
+                          else next[step.id] = Math.min(1000, Math.max(0, Number(event.target.value) || 0));
+                          patch("products", { ...products, markupByProduct: next });
+                        }}
+                      />
+                      <span className="font-bold text-brand-ink/60">%</span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
       </Block>
 
       <Block id="profiles" title="Para quién es" description="Tarjetas de colores “Pensado para negocios como el tuyo”. El color va por posición." onRestore={() => restore("profiles")}>
