@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { Prisma } from "@prisma/client";
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
+import { z } from "zod";
 
 import { parseWholesaleDelivery } from "@/features/wholesale-v2/delivery";
 import { parseComponentsSnapshot } from "@/features/wholesale/bundles";
@@ -40,6 +41,29 @@ export function formatRemitoNumber(pointOfSale: number, number: number) {
 
 type AssignedRemito = { pointOfSale: number; number: number; issuedAt: Date };
 
+// Próximo número libre de la serie única (pedidos web y AppSheet). Bloquea la numeración hasta el final de la transacción.
+async function reserveRemitoNumber(tx: Prisma.TransactionClient) {
+  await tx.wholesaleSettings.upsert({ where: { id: "default" }, create: { id: "default" }, update: {} });
+  const [settings] = await tx.$queryRaw<{ remito_point_of_sale: number; remito_next_number: number }[]>(
+    Prisma.sql`SELECT remito_point_of_sale, remito_next_number FROM wholesale_settings WHERE id = 'default' FOR UPDATE`,
+  );
+  const pointOfSale = settings.remito_point_of_sale;
+  let number = Math.max(1, settings.remito_next_number);
+
+  // Si alguien bajó el "próximo número" en el admin, salteamos los ya usados en vez de repetirlos.
+  for (let guard = 0; guard < 10_000; guard += 1) {
+    const [inOrders, inApp] = await Promise.all([
+      tx.order.findFirst({ where: { remitoPointOfSale: pointOfSale, remitoNumber: number }, select: { id: true } }),
+      tx.appRemito.findFirst({ where: { pointOfSale, number }, select: { id: true } }),
+    ]);
+    if (!inOrders && !inApp) break;
+    number += 1;
+  }
+
+  await tx.wholesaleSettings.update({ where: { id: "default" }, data: { remitoNextNumber: number + 1 } });
+  return { pointOfSale, number };
+}
+
 // Devuelve el remito del pedido, y si le corresponde y todavía no tiene, le asigna el próximo número.
 export async function ensureOrderRemito(orderId: string): Promise<AssignedRemito | null> {
   const order = await prisma.order.findUnique({
@@ -71,24 +95,10 @@ export async function ensureOrderRemito(orderId: string): Promise<AssignedRemito
       return { pointOfSale: locked.remito_point_of_sale, number: locked.remito_number, issuedAt: locked.remito_issued_at ?? new Date() };
     }
 
-    await tx.wholesaleSettings.upsert({ where: { id: "default" }, create: { id: "default" }, update: {} });
-    // Bloquea la numeración hasta el final de la transacción.
-    const [settings] = await tx.$queryRaw<{ remito_point_of_sale: number; remito_next_number: number }[]>(
-      Prisma.sql`SELECT remito_point_of_sale, remito_next_number FROM wholesale_settings WHERE id = 'default' FOR UPDATE`,
-    );
-    const pointOfSale = settings.remito_point_of_sale;
-    let number = Math.max(1, settings.remito_next_number);
-
-    // Si alguien bajó el "próximo número" en el admin, salteamos los ya usados en vez de repetirlos.
-    for (let guard = 0; guard < 10_000; guard += 1) {
-      const taken = await tx.order.findFirst({ where: { remitoPointOfSale: pointOfSale, remitoNumber: number }, select: { id: true } });
-      if (!taken) break;
-      number += 1;
-    }
+    const { pointOfSale, number } = await reserveRemitoNumber(tx);
 
     const issuedAt = new Date();
     await tx.order.update({ where: { id: orderId }, data: { remitoPointOfSale: pointOfSale, remitoNumber: number, remitoIssuedAt: issuedAt } });
-    await tx.wholesaleSettings.update({ where: { id: "default" }, data: { remitoNextNumber: number + 1 } });
 
     return { pointOfSale, number, issuedAt };
   });
@@ -201,7 +211,17 @@ function fit(text: string, font: PDFFont, size: number, maxWidth: number) {
   return `${value.trimEnd()}…`;
 }
 
-export async function buildRemitoPdf(orderId: string): Promise<{ pdf: Uint8Array; fileName: string } | null> {
+export type RemitoDocument = {
+  number: string;
+  issuedAt: Date;
+  reference: string | null;
+  recipient: { name: string; ids: string | null; address: string | null; email: string | null; phone: string | null };
+  delivery: { title: string; lines: string[] };
+  rows: RemitoRow[];
+};
+
+// Datos del remito de un pedido web (asigna el número si corresponde).
+async function orderRemitoDocument(orderId: string): Promise<RemitoDocument | null> {
   const remito = await ensureOrderRemito(orderId);
   if (!remito) return null;
 
@@ -214,10 +234,58 @@ export async function buildRemitoPdf(orderId: string): Promise<{ pdf: Uint8Array
   const delivery = parseWholesaleDelivery(order.wholesaleDelivery);
   const expreso = delivery?.mode === "EXPRESO" ? delivery.expreso : null;
   const final = delivery?.finalDestination ?? null;
-  const number = formatRemitoNumber(remito.pointOfSale, remito.number);
+  const ids = [
+    order.customerTaxId ? `CUIT ${formatCuit(order.customerTaxId)}` : null,
+    delivery?.receiverDni ? `DNI ${formatDni(delivery.receiverDni)}` : null,
+  ].filter(Boolean);
+  const address = final
+    ? `${[final.street, final.floor].filter(Boolean).join(" ")}, ${final.city}${final.postalCode ? ` (CP ${final.postalCode})` : ""}, ${final.province}`
+    : `${[order.addressLine, order.addressNumber, order.addressExtra].filter(Boolean).join(" ")}, ${order.locality}${order.postalCode ? ` (CP ${order.postalCode})` : ""}, ${order.province}`;
 
+  let deliveryBlock: RemitoDocument["delivery"];
+  if (expreso) {
+    const expresoAddress = [expreso.street, expreso.city, expreso.province, expreso.postalCode ? `CP ${expreso.postalCode}` : null, expreso.phone ? `Tel. ${expreso.phone}` : null]
+      .filter(Boolean)
+      .join(", ");
+    deliveryBlock = {
+      title: "Entrega en expreso. El destinatario retira por depósito.",
+      lines: [`Expreso: ${expreso.name}`, expresoAddress].filter(Boolean),
+    };
+  } else {
+    deliveryBlock = {
+      title: "Entrega en sucursal. El destinatario retira por sucursal.",
+      lines: [
+        `Sucursal: ${[order.shippingBranchName, order.shippingBranchId ? `(${order.shippingBranchId})` : null].filter(Boolean).join(" ") || "-"}`,
+        order.shippingBranchAddress ?? "",
+      ].filter(Boolean),
+    };
+  }
+
+  return {
+    number: formatRemitoNumber(remito.pointOfSale, remito.number),
+    issuedAt: remito.issuedAt,
+    reference: `Pedido web Nº ${order.publicOrderNumber}`,
+    recipient: {
+      name: order.customerBusinessName?.trim() || `${order.customerFirstName} ${order.customerLastName}`.trim(),
+      ids: ids.length ? ids.join(" | ") : null,
+      address,
+      email: order.customerEmail,
+      phone: final?.phone || order.customerPhone,
+    },
+    delivery: deliveryBlock,
+    rows: buildRemitoRows(order.items),
+  };
+}
+
+export async function buildRemitoPdf(orderId: string): Promise<{ pdf: Uint8Array; fileName: string } | null> {
+  const document = await orderRemitoDocument(orderId);
+  if (!document) return null;
+  return { pdf: await renderRemitoPdf(document), fileName: `remito-${document.number}.pdf` };
+}
+
+export async function renderRemitoPdf(data: RemitoDocument): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`Remito ${number}`);
+  doc.setTitle(`Remito ${data.number}`);
   doc.setAuthor("IKIFOODS SRL");
   const page: PDFPage = doc.addPage([595.2756, 841.8898]);
   const regular = await doc.embedFont(StandardFonts.Helvetica);
@@ -234,63 +302,34 @@ export async function buildRemitoPdf(orderId: string): Promise<{ pdf: Uint8Array
   text("Alejandro Korn 3160, Manuel Alberti", LEFT, 750);
   text("Tel. 11 2454-1111", LEFT, 734);
   text("REMITO", 365, 785, 21, bold);
-  text(`Nº ${number}`, 365, 766, 10, bold);
-  text(formatRemitoDate(remito.issuedAt), 365, 750);
+  text(`Nº ${data.number}`, 365, 766, 10, bold);
+  text(formatRemitoDate(data.issuedAt), 365, 750);
   text("Factura Nº ______________________", 365, 734);
   rule(716);
 
   // Destinatario
-  const name = order.customerBusinessName?.trim() || `${order.customerFirstName} ${order.customerLastName}`.trim();
-  const ids = [
-    order.customerTaxId ? `CUIT ${formatCuit(order.customerTaxId)}` : null,
-    delivery?.receiverDni ? `DNI ${formatDni(delivery.receiverDni)}` : null,
-  ].filter(Boolean);
-  const address = final
-    ? `${[final.street, final.floor].filter(Boolean).join(" ")}, ${final.city}${final.postalCode ? ` (CP ${final.postalCode})` : ""}, ${final.province}`
-    : `${[order.addressLine, order.addressNumber, order.addressExtra].filter(Boolean).join(" ")}, ${order.locality}${order.postalCode ? ` (CP ${order.postalCode})` : ""}, ${order.province}`;
-
   text("DESTINATARIO", LEFT, 691, 10, bold);
-  text(`Pedido web Nº ${order.publicOrderNumber}`, 365, 691);
-  text(name, LEFT, 667, 12, bold);
+  if (data.reference) text(data.reference, 365, 691);
+  text(data.recipient.name, LEFT, 667, 12, bold);
   let y = 650;
-  if (ids.length) {
-    text(ids.join(" | "), LEFT, y);
+  for (const line of [data.recipient.ids, data.recipient.address, data.recipient.email, data.recipient.phone ? `Celular: ${data.recipient.phone}` : null]) {
+    if (!line) continue;
+    text(line, LEFT, y);
     y -= 16;
   }
-  text(address, LEFT, y);
-  y -= 16;
-  text(order.customerEmail, LEFT, y);
-  y -= 16;
-  text(`Celular: ${final?.phone || order.customerPhone}`, LEFT, y);
-  y -= 26;
+  y -= 10;
 
   // Lugar de entrega
   text("Lugar de entrega", LEFT, y, 10, bold);
   y -= 17;
-  if (expreso) {
-    text("Entrega en expreso. El destinatario retira por depósito.", LEFT, y);
+  text(data.delivery.title, LEFT, y);
+  for (const line of data.delivery.lines.slice(0, 4)) {
     y -= 16;
-    text(`Expreso: ${expreso.name}`, LEFT, y);
-    const expresoAddress = [expreso.street, expreso.city, expreso.province, expreso.postalCode ? `CP ${expreso.postalCode}` : null, expreso.phone ? `Tel. ${expreso.phone}` : null]
-      .filter(Boolean)
-      .join(", ");
-    if (expresoAddress) {
-      y -= 16;
-      text(expresoAddress, LEFT, y);
-    }
-  } else {
-    text("Entrega en sucursal. El destinatario retira por sucursal.", LEFT, y);
-    y -= 16;
-    text(`Sucursal: ${[order.shippingBranchName, order.shippingBranchId ? `(${order.shippingBranchId})` : null].filter(Boolean).join(" ") || "-"}`, LEFT, y);
-    if (order.shippingBranchAddress) {
-      y -= 16;
-      text(order.shippingBranchAddress, LEFT, y);
-    }
+    text(line, LEFT, y);
   }
   y -= 34;
 
   // Tabla
-  const rows = buildRemitoRows(order.items);
   const columns = { code: 55, product: 140, units: 415, bultos: 500 };
   const unitsRight = 455;
   page.drawRectangle({ x: LEFT, y: y - 9, width: RIGHT - LEFT, height: 25, color: HEAD_BG });
@@ -301,10 +340,10 @@ export async function buildRemitoPdf(orderId: string): Promise<{ pdf: Uint8Array
   y -= 27;
 
   const drawUnits = (value: number, rowY: number, font: PDFFont) => {
-    const label = String(value);
+    const label = Number.isInteger(value) ? String(value) : value.toLocaleString("es-AR", { maximumFractionDigits: 2 });
     page.drawText(label, { x: unitsRight - font.widthOfTextAtSize(label, 10), y: rowY, size: 10, font, color: TEXT });
   };
-  for (const row of rows) {
+  for (const row of data.rows.slice(0, 18)) {
     text(row.code, columns.code, y, 10, regular, columns.product - columns.code - 8);
     text(row.product, columns.product, y, 10, regular, columns.units - columns.product - 10);
     drawUnits(row.units, y, regular);
@@ -314,7 +353,7 @@ export async function buildRemitoPdf(orderId: string): Promise<{ pdf: Uint8Array
   y -= 7;
   text("TOTAL", columns.code, y, 10, bold);
   drawUnits(
-    rows.reduce((sum, row) => sum + row.units, 0),
+    data.rows.reduce((sum, row) => sum + row.units, 0),
     y,
     bold,
   );
@@ -340,5 +379,101 @@ export async function buildRemitoPdf(orderId: string): Promise<{ pdf: Uint8Array
   text("Documento de entrega - No válido como factura", LEFT, 49, 9);
   text("1 de 1", 524, 49, 9);
 
-  return { pdf: await doc.save(), fileName: `remito-${number}.pdf` };
+  return doc.save();
+}
+
+// ---------- Remitos de la AppSheet ----------
+
+const appRemitoInputSchema = z.object({
+  movementId: z.string().trim().min(1).max(64),
+  reference: z.string().trim().max(120).optional().default(""),
+  recipient: z.object({
+    name: z.string().trim().min(1).max(160),
+    ids: z.string().trim().max(160).optional().default(""),
+    address: z.string().trim().max(300).optional().default(""),
+    email: z.string().trim().max(160).optional().default(""),
+    phone: z.string().trim().max(80).optional().default(""),
+  }),
+  delivery: z.object({
+    title: z.string().trim().min(1).max(200),
+    lines: z.array(z.string().trim().max(200)).max(4).default([]),
+  }),
+  rows: z
+    .array(z.object({ code: z.string().trim().max(20).default(""), product: z.string().trim().min(1).max(120), units: z.number().min(0).max(1_000_000) }))
+    .min(1)
+    .max(18),
+});
+
+export type AppRemitoInput = z.input<typeof appRemitoInputSchema>;
+
+function appRemitoDocument(remito: { pointOfSale: number; number: number; issuedAt: Date; data: unknown }): RemitoDocument | null {
+  const parsed = appRemitoInputSchema.safeParse(remito.data);
+  if (!parsed.success) return null;
+  const data = parsed.data;
+  return {
+    number: formatRemitoNumber(remito.pointOfSale, remito.number),
+    issuedAt: remito.issuedAt,
+    reference: data.reference || null,
+    recipient: {
+      name: data.recipient.name,
+      ids: data.recipient.ids || null,
+      address: data.recipient.address || null,
+      email: data.recipient.email || null,
+      phone: data.recipient.phone || null,
+    },
+    delivery: { title: data.delivery.title, lines: data.delivery.lines.filter(Boolean) },
+    rows: data.rows,
+  };
+}
+
+// Emite (o devuelve, si ya existe) el remito de un movimiento de la AppSheet. Un movimiento = un número, para siempre:
+// si el script se dispara de nuevo, se actualizan los datos impresos pero el número no cambia.
+export async function issueAppRemito(payload: unknown) {
+  const parsed = appRemitoInputSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+  const input = parsed.data;
+  const data = input as unknown as Prisma.InputJsonValue;
+
+  const remito = await prisma.$transaction(async (tx) => {
+    const existing = await tx.appRemito.findUnique({ where: { movementId: input.movementId } });
+    if (existing) {
+      return tx.appRemito.update({ where: { id: existing.id }, data: { data } });
+    }
+    const { pointOfSale, number } = await reserveRemitoNumber(tx);
+    return tx.appRemito.create({ data: { movementId: input.movementId, pointOfSale, number, data } });
+  });
+
+  return {
+    ok: true as const,
+    id: remito.id,
+    remitoNumero: formatRemitoNumber(remito.pointOfSale, remito.number),
+    pdfUrl: appRemitoUrl(remito.id),
+  };
+}
+
+export async function buildAppRemitoPdf(id: string): Promise<{ pdf: Uint8Array; fileName: string } | null> {
+  const remito = await prisma.appRemito.findUnique({ where: { id } });
+  if (!remito) return null;
+  const document = appRemitoDocument(remito);
+  if (!document) return null;
+  return { pdf: await renderRemitoPdf(document), fileName: `remito-${document.number}.pdf` };
+}
+
+export function appRemitoUrl(id: string) {
+  return `${env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "")}/api/remitos/app/${id}?token=${remitoToken(`app:${id}`)}`;
+}
+
+export function isValidAppRemitoToken(id: string, token: string | null) {
+  return isValidRemitoToken(`app:${id}`, token);
+}
+
+// Clave fija que usa el script de la AppSheet para pedir remitos (se guarda en las propiedades del script).
+export function appRemitoApiKey() {
+  return remitoToken("appsheet-api");
+}
+
+export function isValidAppRemitoApiKey(value: string | null) {
+  return isValidRemitoToken("appsheet-api", value);
 }

@@ -605,6 +605,23 @@ enum WholesaleProductKind {
 }
 
 // Condiciones de compra mayorista (una sola fila). Los datos bancarios son los de StoreSettings.
+// Remitos de ventas cargadas a mano en la AppSheet (botón "Generar Remito R"). Comparten la numeración con los
+// remitos de los pedidos web (wholesale_settings.remito_next_number): una sola serie, sin números repetidos.
+model AppRemito {
+  id          String   @id @default(uuid()) @db.Uuid
+  movementId  String   @unique @map("movement_id")
+  pointOfSale Int      @map("point_of_sale")
+  number      Int
+  issuedAt    DateTime @default(now()) @map("issued_at")
+  // Lo que manda el script: destinatario, lugar de entrega y renglones, tal cual se imprimen.
+  data        Json
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([pointOfSale, number], map: "app_remitos_point_of_sale_number_key")
+  @@map("app_remitos")
+}
+
 model WholesaleSettings {
   id                             String   @id @default("default")
   minDisplays                    Int      @default(10) @map("min_displays")
