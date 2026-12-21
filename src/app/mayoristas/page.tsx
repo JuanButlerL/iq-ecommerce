@@ -200,45 +200,47 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
         const asBackground = page.hero.imageLayout === "fondo" && Boolean(page.hero.imageUrl);
         const beside = page.hero.imageLayout === "costado" && Boolean(page.hero.imageUrl);
         return (
-          <section className={cn("relative overflow-hidden px-5", asBackground ? "flex min-h-[420px] items-center py-14 md:min-h-[520px] md:py-20 lg:min-h-[min(78vh,680px)]" : "bg-[#FFF0F2] py-12")}>
+          <section className={cn("relative overflow-hidden px-5", asBackground ? "flex min-h-[420px] items-center py-14 md:min-h-[520px] md:py-20 lg:min-h-[620px] lg:bg-[#FFF6F7] lg:py-16" : "bg-[#FFF0F2] py-12")}>
             {asBackground ? (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element -- foto del admin (Página v2). */}
+              // En la compu la foto va en un recuadro de hasta 1400 px con bordes redondeados: no se estira más que su tamaño
+              // real (no se ve borrosa ni tan zoomeada). En el celular ocupa todo el fondo.
+              <div className="absolute inset-0 overflow-hidden lg:inset-y-6 lg:left-1/2 lg:w-[min(1400px,calc(100%-48px))] lg:-translate-x-1/2 lg:rounded-[32px]">
+                {/* eslint-disable-next-line @next/next/no-img-element -- foto del admin (Página). */}
                 <picture>
                   {page.hero.desktopImageUrl ? <source media="(min-width: 1024px)" srcSet={page.hero.desktopImageUrl} /> : null}
-                  <img src={page.hero.imageUrl} alt={page.hero.imageAlt} className="absolute inset-0 h-full w-full object-cover object-center" />
+                  <img src={page.hero.imageUrl} alt={page.hero.imageAlt} className="absolute inset-0 h-full w-full object-cover object-[center_60%]" />
                 </picture>
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,rgba(255,246,247,0.9)_0%,rgba(255,246,247,0.78)_45%,rgba(255,246,247,0.45)_100%)]"
+                  className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_45%,rgba(255,246,247,0.9)_0%,rgba(255,246,247,0.78)_45%,rgba(255,246,247,0.45)_100%)] lg:bg-[radial-gradient(ellipse_at_50%_50%,rgba(255,246,247,0.88)_0%,rgba(255,246,247,0.7)_40%,rgba(255,246,247,0.25)_100%)]"
                 />
-              </>
+              </div>
             ) : null}
             <div className={cn("relative mx-auto grid w-full max-w-[1120px] items-center gap-9", beside && "md:grid-cols-[1.05fr_1fr]")}>
-              <div className={cn("min-w-0 text-center", beside && "md:text-left", asBackground && "mx-auto max-w-[820px]")}>
-                <h1 className="mb-3.5 text-balance font-display text-[34px] leading-[1.08] md:text-[54px]">{t(page.hero.title)}</h1>
+              <div className={cn("min-w-0 text-center", beside && "md:text-left", asBackground && "mx-auto max-w-[820px] lg:max-w-[1000px]")}>
+                <h1 className="mb-3.5 text-balance font-display text-[34px] leading-[1.08] md:text-[54px] lg:mb-5 lg:text-[72px]">{t(page.hero.title)}</h1>
                 {page.hero.subtitle ? (
-                  <p className={cn("mx-auto max-w-[640px] text-brand-ink/70", beside && "md:mx-0")}>{t(page.hero.subtitle)}</p>
+                  <p className={cn("mx-auto max-w-[640px] text-brand-ink/70 lg:text-[21px]", beside && "md:mx-0")}>{t(page.hero.subtitle)}</p>
                 ) : null}
-                <ul className={cn("my-[18px] flex flex-wrap justify-center gap-2", beside && "md:justify-start")}>
+                <ul className={cn("my-[18px] flex flex-wrap justify-center gap-2 lg:my-7 lg:gap-2.5", beside && "md:justify-start")}>
                   {page.hero.badges.map((badge) => (
-                    <li key={badge} className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-medium">
+                    <li key={badge} className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-medium lg:px-4 lg:py-2 lg:text-base">
                       {t(badge)}
                     </li>
                   ))}
                   {page.hero.highlightBadge ? (
-                    <li className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-bold">{t(page.hero.highlightBadge)}</li>
+                    <li className="rounded-full border border-[#F4D5DA] bg-white px-[13px] py-[5px] text-[13.5px] font-bold lg:px-4 lg:py-2 lg:text-base">{t(page.hero.highlightBadge)}</li>
                   ) : null}
                 </ul>
                 {/* Uno al lado del otro y centrados; cada texto en una sola línea (la flechita no baja sola). */}
                 <div className={cn("mt-1.5 flex flex-wrap justify-center gap-2.5 md:gap-3", beside && "md:justify-start")}>
                   {page.hero.primaryLabel ? (
-                    <a href="#productos" className={cn(primaryButton, "whitespace-nowrap px-3 text-[13px] min-[400px]:px-4 min-[400px]:text-sm md:px-[22px] md:text-[15px]")}>
+                    <a href="#productos" className={cn(primaryButton, "whitespace-nowrap px-3 text-[13px] min-[400px]:px-4 min-[400px]:text-sm md:px-[22px] md:text-[15px] lg:px-8 lg:py-4 lg:text-[17px]")}>
                       {t(page.hero.primaryLabel)}
                     </a>
                   ) : null}
                   {page.hero.secondaryLabel ? (
-                    <a href="#detalles" className={cn(outlineButton, "whitespace-nowrap px-3 text-[13px] min-[400px]:px-4 min-[400px]:text-sm md:px-[22px] md:text-[15px]")}>
+                    <a href="#detalles" className={cn(outlineButton, "whitespace-nowrap px-3 text-[13px] min-[400px]:px-4 min-[400px]:text-sm md:px-[22px] md:text-[15px] lg:px-8 lg:py-4 lg:text-[17px]")}>
                       {t(page.hero.secondaryLabel)}
                     </a>
                   ) : null}
@@ -261,8 +263,8 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
           <div className={cn("mx-auto grid max-w-[1080px] grid-cols-2 gap-6", page.stats.length >= 4 ? "md:grid-cols-4" : "md:grid-cols-3")}>
             {page.stats.map((stat, index) => (
               <div key={`${stat.value}-${index}`} className="text-center">
-                <p className="font-display text-3xl leading-none text-white md:text-4xl">{t(stat.value)}</p>
-                <p className="mt-2 whitespace-pre-line text-xs leading-5 text-white/90">{t(stat.label)}</p>
+                <p className="font-display text-3xl leading-none text-white md:text-4xl lg:text-5xl">{t(stat.value)}</p>
+                <p className="mt-2 whitespace-pre-line text-xs leading-5 text-white/90 md:text-sm lg:text-base lg:leading-6">{t(stat.label)}</p>
               </div>
             ))}
           </div>

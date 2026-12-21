@@ -119,7 +119,9 @@ const STEP_TITLES = ["Tu pedido", "Datos de entrega", "Datos de facturación", "
 
 type DeliveryMode = "HOME" | "EXPRESO";
 type Expreso = { name: string; street: string; city: string; province: string; postalCode: string; phone: string };
-const EMPTY_EXPRESO: Expreso = { name: "", street: "", city: "", province: "", postalCode: "", phone: "" };
+// Los expresos se entregan en CABA (pedido de Nico, 21/12/2026): la provincia queda fija.
+const EXPRESO_PROVINCE = "CABA";
+const EMPTY_EXPRESO: Expreso = { name: "", street: "", city: "", province: EXPRESO_PROVINCE, postalCode: "", phone: "" };
 
 // Un paso abierto por vez: los completos quedan resumidos en una línea con "Editar", los que faltan, en gris.
 function Step({
@@ -1065,13 +1067,8 @@ export function WholesaleV2Checkout({ products, settings, shippingRule, business
                     <Input id="w-expreso-city" aria-invalid={errors.expresoCity ? "true" : "false"} value={expreso.city} onChange={(event) => setExpreso((current) => ({ ...current, city: event.target.value }))} required />
                   </FieldShell>
                   <FieldShell label="Provincia" error={errors.expresoProvince}>
-                    <Select id="w-expreso-province" aria-invalid={errors.expresoProvince ? "true" : "false"} value={expreso.province} onChange={(event) => setExpreso((current) => ({ ...current, province: event.target.value }))} required>
-                      <option value="">Elegí una provincia</option>
-                      {ARGENTINA_PROVINCES.map((province) => (
-                        <option key={province.code} value={province.name}>
-                          {province.name}
-                        </option>
-                      ))}
+                    <Select id="w-expreso-province" value={EXPRESO_PROVINCE} onChange={() => undefined} disabled>
+                      <option value={EXPRESO_PROVINCE}>CABA</option>
                     </Select>
                   </FieldShell>
                   <FieldShell label="CP del expreso (opcional)">
