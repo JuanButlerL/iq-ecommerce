@@ -207,7 +207,7 @@ export function WholesaleSettingsForm({ settings, bankAccount }: WholesaleSettin
 
       <Section
         title="Remitos"
-        description="Los pedidos que se entregan en una sucursal o en un expreso llevan un remito automático, numerado en orden. Se genera cuando el pedido está pago o con comprobante y viaja a la app como documento Remito."
+        description="Los pedidos web que se entregan en un expreso llevan un remito automático, numerado en orden (los de sucursal Andreani van con su etiqueta). La misma serie usan los remitos de la AppSheet."
       >
         <div className="grid gap-4 md:grid-cols-[200px_200px_1fr] md:items-end">
           <Field label="Punto de venta">

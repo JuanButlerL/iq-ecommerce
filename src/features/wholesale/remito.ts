@@ -11,7 +11,8 @@ import { env } from "@/lib/env";
 import { formatCuit } from "@/lib/utils/cuit";
 import { ARGENTINA_TIME_ZONE } from "@/lib/utils/datetime";
 
-// Remito automático (pedido de Nico, 21/12/2026): los pedidos mayoristas que se entregan en una sucursal o en un expreso
+// Remito automático (pedido de Nico, 21/12/2026): los pedidos mayoristas que se entregan en un expreso (a sucursal Andreani
+// no: van con su etiqueta, Nico 21/12)
 // llevan un remito numerado en forma consecutiva. El número se asigna recién cuando el pedido está pago o con comprobante
 // (así los pedidos que nunca se pagan no dejan huecos) y nunca cambia. El PDF se arma al vuelo con el diseño del modelo.
 
@@ -22,14 +23,13 @@ type RemitoEligibilityInput = {
   channel: string;
   orderStatus: string;
   paymentMethod: string;
-  shippingDeliveryType: string | null;
+  shippingDeliveryType?: string | null;
   wholesaleDelivery: unknown;
 };
 
 export function needsRemito(order: RemitoEligibilityInput) {
   if (order.channel !== "WHOLESALE") return false;
-  const isExpreso = parseWholesaleDelivery(order.wholesaleDelivery)?.mode === "EXPRESO";
-  if (order.shippingDeliveryType !== "BRANCH" && !isExpreso) return false;
+  if (parseWholesaleDelivery(order.wholesaleDelivery)?.mode !== "EXPRESO") return false;
   if (PAID_STATUSES.has(order.orderStatus)) return true;
   // Cuenta corriente: el pedido se prepara sin pago, igual que en la app de operaciones.
   return order.paymentMethod === "DEFERRED" && !CLOSED_STATUSES.has(order.orderStatus);
