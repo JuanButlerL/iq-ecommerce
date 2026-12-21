@@ -48,7 +48,9 @@ const ORDER_COLUMNS = [
   'tracking',
   'etiqueta_url',
   'fecha_despacho',
-  'estado_envio'
+  'estado_envio',
+  'remito_numero',
+  'remito_url'
 ];
 
 const ITEM_COLUMNS = [

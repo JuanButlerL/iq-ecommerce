@@ -9,6 +9,7 @@ import { OrderShipmentCard } from "@/features/logistics/components/order-shipmen
 import { getCouponDiscountLabel } from "@/features/coupons/lib/coupon-pricing";
 import { PAYMENT_METHOD_LABELS } from "@/features/orders/labels";
 import { getOrderDetail } from "@/features/orders/queries";
+import { formatRemitoNumber, remitoUrl } from "@/features/wholesale/remito";
 import { TAX_CONDITION_LABELS, getInvoiceType } from "@/features/wholesale/tax-condition";
 import { requireAdminSection } from "@/lib/auth/admin";
 import { canAccessAdminSection } from "@/lib/auth/admin-permissions";
@@ -42,7 +43,12 @@ export default async function AdminOrderDetailPage({
       <div>
         <p className="text-sm font-extrabold uppercase tracking-[0.18em] text-brand-pink">{isWholesale ? "Pedido mayorista" : "Pedido"}</p>
         <h1 className="font-display text-5xl text-brand-ink">{order.publicOrderNumber}</h1>
-        {isWholesale ? (
+        {isWholesale && order.remitoPointOfSale !== null && order.remitoNumber !== null ? (
+          <a href={remitoUrl(order.id)} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-brand-pink hover:underline">
+            <FileText className="h-4 w-4" aria-hidden="true" />
+            Remito Nº {formatRemitoNumber(order.remitoPointOfSale, order.remitoNumber)} (PDF)
+          </a>
+        ) : isWholesale ? (
           <Link href={`/admin/pedidos/${order.id}/remito`} className="mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-brand-pink hover:underline">
             <FileText className="h-4 w-4" aria-hidden="true" />
             {order.addressExtra?.startsWith("ENTREGA EN EXPRESO") ? "Remito para el expreso" : "Remito"}

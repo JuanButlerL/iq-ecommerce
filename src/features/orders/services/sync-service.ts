@@ -9,6 +9,7 @@ import { getInvoiceType, TAX_CONDITION_LABELS } from "@/features/wholesale/tax-c
 import { createPaymentProofSignedUrl } from "@/lib/storage/payment-proofs";
 import { formatArgentinaDateTime } from "@/lib/utils/datetime";
 import { createShippingLabelUrl } from "@/lib/storage/shipping-labels";
+import { ensureOrderRemito, formatRemitoNumber, remitoUrl } from "@/features/wholesale/remito";
 
 const CARRIER_SHEET_LABELS = { OWN: "PROPIA", ANDREANI: "ANDREANI", CORREO_AR: "CORREO" } as const;
 
@@ -77,6 +78,13 @@ async function buildOrderSyncPayload(orderId: string): Promise<OrderSyncPayload>
     : "";
 
   const isWholesale = order.channel === "WHOLESALE";
+  // El remito nunca frena la sincronización: si falla, el pedido viaja igual y se reintenta en la próxima.
+  const remito = isWholesale
+    ? await ensureOrderRemito(order.id).catch((error) => {
+        console.error("No se pudo asignar el remito", order.publicOrderNumber, error);
+        return null;
+      })
+    : null;
   // The customer's registered address; the delivery address of the order can differ.
   const customer = order.wholesaleCustomer;
   const fiscalAddress = customer
@@ -128,6 +136,8 @@ async function buildOrderSyncPayload(orderId: string): Promise<OrderSyncPayload>
     descuento_mayorista: order.extraDiscountArs,
     domicilio_fiscal: fiscalAddress,
     ...(await buildShippingColumns(order)),
+    remito_numero: remito ? formatRemitoNumber(remito.pointOfSale, remito.number) : "",
+    remito_url: remito ? remitoUrl(order.id) : "",
   };
 
   const itemRows: OrderItemSheetRow[] = order.items.flatMap((item) => {

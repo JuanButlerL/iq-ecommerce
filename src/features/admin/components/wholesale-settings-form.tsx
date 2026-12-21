@@ -24,6 +24,8 @@ type WholesaleSettingsFormProps = {
     bankTransferDiscountPercentage: number;
     freeShippingThresholdArs: number | null;
     orderNotificationEmails: string[];
+    remitoPointOfSale: number;
+    remitoNextNumber: number;
   };
   bankAccount: { alias: string; cbu: string; holder: string } | null;
 };
@@ -62,6 +64,8 @@ export function WholesaleSettingsForm({ settings, bankAccount }: WholesaleSettin
     enableBankTransferDiscount: settings.enableBankTransferDiscount,
     bankTransferDiscountPercentage: String(settings.bankTransferDiscountPercentage),
     orderNotificationEmails: settings.orderNotificationEmails.join("\n"),
+    remitoPointOfSale: String(settings.remitoPointOfSale),
+    remitoNextNumber: String(settings.remitoNextNumber),
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +97,8 @@ export function WholesaleSettingsForm({ settings, bankAccount }: WholesaleSettin
             .split(/[\n,;]/)
             .map((email) => email.trim())
             .filter(Boolean),
+          remitoPointOfSale: Number.parseInt(values.remitoPointOfSale, 10) || 0,
+          remitoNextNumber: Number.parseInt(values.remitoNextNumber, 10) || 0,
         }),
       });
       const payload = await response.json();
@@ -197,6 +203,27 @@ export function WholesaleSettingsForm({ settings, bankAccount }: WholesaleSettin
           </Link>
           , junto con el descuento de envío.
         </p>
+      </Section>
+
+      <Section
+        title="Remitos"
+        description="Los pedidos que se entregan en una sucursal o en un expreso llevan un remito automático, numerado en orden. Se genera cuando el pedido está pago o con comprobante y viaja a la app como documento Remito."
+      >
+        <div className="grid gap-4 md:grid-cols-[200px_200px_1fr] md:items-end">
+          <Field label="Punto de venta">
+            <Input type="number" inputMode="numeric" min={1} max={9999} step={1} value={values.remitoPointOfSale} onChange={(event) => set("remitoPointOfSale", event.target.value)} />
+          </Field>
+          <Field label="Próximo número">
+            <Input type="number" inputMode="numeric" min={1} step={1} value={values.remitoNextNumber} onChange={(event) => set("remitoNextNumber", event.target.value)} />
+          </Field>
+          <p className="pb-2 text-sm text-brand-ink/70">
+            El próximo remito sale como{" "}
+            <strong>
+              Nº {String(Number.parseInt(values.remitoPointOfSale, 10) || 0).padStart(4, "0")}-{String(Number.parseInt(values.remitoNextNumber, 10) || 0).padStart(8, "0")}
+            </strong>
+            . Los números ya usados nunca se repiten.
+          </p>
+        </div>
       </Section>
 
       <Section title="Avisos de pedidos">

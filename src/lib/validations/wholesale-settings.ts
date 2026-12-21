@@ -22,6 +22,9 @@ export const wholesaleSettingsSchema = z
     orderNotificationEmails: z
       .array(z.string().trim().toLowerCase().email("Revisá los emails de aviso."))
       .max(5, "Podés cargar hasta 5 emails de aviso."),
+    // Remitos automáticos (sucursal o expreso). Si no vienen, no se tocan.
+    remitoPointOfSale: z.number({ invalid_type_error: "Revisá el punto de venta del remito." }).int().min(1, "El punto de venta va de 1 a 9999.").max(9999, "El punto de venta va de 1 a 9999.").optional(),
+    remitoNextNumber: z.number({ invalid_type_error: "Revisá el próximo número de remito." }).int().min(1, "El próximo número de remito tiene que ser 1 o más.").max(99_999_999, "El número de remito tiene hasta 8 cifras.").optional(),
   })
   .refine((data) => data.enableMercadoPago || data.enableBankTransfer || data.enableEcheq, {
     message: "Dejá habilitado al menos un medio de pago.",

@@ -45,6 +45,9 @@ export type OrderSheetRow = {
   etiqueta_url: string;
   fecha_despacho: string;
   estado_envio: string;
+  // Remito automático (mayorista con entrega en sucursal o expreso). Vacío en el resto.
+  remito_numero: string;
+  remito_url: string;
 };
 
 export type OrderItemSheetRow = {

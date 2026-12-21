@@ -617,6 +617,9 @@ model WholesaleSettings {
   bankTransferDiscountPercentage Decimal  @default(0) @map("bank_transfer_discount_percentage") @db.Decimal(5, 2)
   freeShippingThresholdArs       Int?     @map("free_shipping_threshold_ars")
   orderNotificationEmails        String[] @default([]) @map("order_notification_emails")
+  // Remitos automáticos: punto de venta y próximo número a usar (editable en Admin > Mayorista > Condiciones).
+  remitoPointOfSale              Int      @default(1) @map("remito_point_of_sale")
+  remitoNextNumber               Int      @default(1) @map("remito_next_number")
   updatedAt                      DateTime @updatedAt @map("updated_at")
 
   @@map("wholesale_settings")
@@ -1028,6 +1031,10 @@ model Order {
   customerConfirmationSentAt  DateTime? @map("customer_confirmation_sent_at")
   // Versión nueva (/mayoristas-v2): modo de entrega (domicilio o expreso), DNI de quien recibe, expreso y destino final.
   wholesaleDelivery           Json?     @map("wholesale_delivery")
+  // Remito automático (entrega en sucursal o expreso): punto de venta y número consecutivo, asignados al pagarse.
+  remitoPointOfSale           Int?      @map("remito_point_of_sale")
+  remitoNumber                Int?      @map("remito_number")
+  remitoIssuedAt              DateTime? @map("remito_issued_at")
   wholesaleCustomer               WholesaleCustomer?     @relation(fields: [wholesaleCustomerId], references: [id], onDelete: SetNull)
   referralCredit                  ReferralCredit?
   referralCreditUses              ReferralCreditUse[]
@@ -1053,6 +1060,7 @@ model Order {
   @@index([syncStatus], map: "orders_sync_status_idx")
   @@index([channel, createdAt], map: "orders_channel_created_idx")
   @@index([wholesaleCustomerId], map: "orders_wholesale_customer_idx")
+  @@unique([remitoPointOfSale, remitoNumber], map: "orders_remito_point_of_sale_remito_number_key")
   @@map("orders")
 }
 
