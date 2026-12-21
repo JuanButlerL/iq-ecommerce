@@ -491,7 +491,7 @@ function ProductRow({
         <div className="mt-4">
           <p className="text-sm font-bold text-brand-ink">Envío de este producto</p>
           <p className="text-xs text-brand-ink/55">
-            Descuento de envío según cuántas unidades de este producto lleva el pedido. Sin filas = envío a cargo del comercio. Ej. bulto: desde 2 → 50%, desde 3 → 100%.
+            Descuento de envío según cuántas unidades de este producto lleva el pedido; se cobra así en el carrito. Ej. bulto: desde 1 → 0%, desde 2 → 50%, desde 3 → 100%. Para que este producto pague siempre el envío, cargá una sola fila: desde 1 → 0%. Sin filas = vale el envío gratis general de Mayorista &gt; Envíos.
           </p>
           <div className="mt-2 space-y-2">
             {values.shippingTiers.map((tier, index) => (

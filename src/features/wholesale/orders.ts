@@ -1,3 +1,4 @@
+import { applyProductShippingDiscount, parseShippingTiers, productShippingDiscount } from "@/features/wholesale-v2/shipping-tiers";
 import { MarketingEventType, OrderStatus, PaymentMethod, PaymentProvider, Prisma, SyncStatus, type WholesaleCustomer } from "@prisma/client";
 
 import { ensureMarketingSessionSafely, logMarketingEvent } from "@/features/marketing/attribution-service";
@@ -235,11 +236,16 @@ export async function createWholesaleOrder(payload: unknown) {
       throw new AppError("El pago posterior a la entrega solo está disponible para tu dirección habitual. Elegí otro medio de pago o usá esa dirección.", 400, true);
     }
   }
+  const generalShippingQuote = logistics.enabled
+    ? calculateShippingQuote(subtotalArs, input.delivery.province, wholesaleShippingSettings, subtotalArs, logistics.option.carrierPriceArs)
+    : provinceShippingQuote;
+  // Envío por publicación: si un producto del pedido tiene su envío cargado (gratis, % off o a cargo), manda ese.
+  const productDiscount = productShippingDiscount(lines.map((line) => ({ tiers: parseShippingTiers(line.product.shippingTiers), quantity: line.quantity })));
   const shippingQuote = expreso
     ? { ...provinceShippingQuote, shippingArs: 0 }
-    : logistics.enabled
-      ? calculateShippingQuote(subtotalArs, input.delivery.province, wholesaleShippingSettings, subtotalArs, logistics.option.carrierPriceArs)
-      : provinceShippingQuote;
+    : productDiscount != null
+      ? applyProductShippingDiscount(generalShippingQuote, productDiscount)
+      : generalShippingQuote;
   // Retiro en sucursal: el pedido (planilla, app, mail) lleva la dirección de la sucursal.
   const branch = logistics.enabled ? logistics.branch : null;
   const finalDestination = [joinNonEmpty([input.delivery.street, input.delivery.floor]), input.delivery.city, input.delivery.province, `CP ${input.delivery.postalCode}`]

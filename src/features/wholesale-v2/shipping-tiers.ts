@@ -53,3 +53,40 @@ export function describeShippingTiers(tiers: ShippingTier[], unitName: { one: st
     }),
   };
 }
+
+// Envío por publicación en el checkout (Juan, 21/12/2026): si algún producto del pedido tiene su envío cargado,
+// manda ese descuento (el mejor, si hay varios) en vez del envío gratis general de Admin > Envíos.
+// null = ningún producto del pedido tiene envío propio: se usa la regla general.
+export function productShippingDiscount(lines: { tiers: ShippingTier[]; quantity: number }[]): number | null {
+  const withTiers = lines.filter((line) => line.tiers.length > 0);
+  if (withTiers.length === 0) return null;
+  return Math.max(...withTiers.map((line) => shippingDiscountFor(line.tiers, line.quantity)));
+}
+
+// El próximo escalón con más descuento para ese producto (para el aviso "sumá 1 más y…").
+export function nextShippingTier(tiers: ShippingTier[], units: number): ShippingTier | null {
+  const current = shippingDiscountFor(tiers, units);
+  return tiers.find((tier) => tier.fromUnits > units && tier.discountPercentage > current) ?? null;
+}
+
+type QuoteLike = {
+  shippingArs: number;
+  baseShippingArs: number;
+  freeShippingReached: boolean;
+  shippingDiscountReached: boolean;
+  shippingDiscountThresholdArs: number | null;
+  shippingDiscountPercentage: number;
+};
+
+// Aplica el descuento del producto sobre el precio de envío base (Andreani, reparto o tabla de respaldo).
+export function applyProductShippingDiscount<T extends QuoteLike>(quote: T, discount: number): T {
+  const percentage = Math.min(100, Math.max(0, discount));
+  return {
+    ...quote,
+    shippingArs: percentage >= 100 ? 0 : Math.max(0, Math.round(quote.baseShippingArs * (1 - percentage / 100))),
+    freeShippingReached: percentage >= 100,
+    shippingDiscountReached: percentage > 0 && percentage < 100,
+    shippingDiscountThresholdArs: null,
+    shippingDiscountPercentage: percentage,
+  };
+}

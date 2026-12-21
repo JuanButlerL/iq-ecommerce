@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { calculateShippingQuote } from "@/features/cart/lib/shipping";
+import { applyProductShippingDiscount, nextShippingTier, productShippingDiscount } from "@/features/wholesale-v2/shipping-tiers";
 import { ShippingPicker, useShippingOptions, type Branch, type ShippingSelectionValue } from "@/features/logistics/components/shipping-picker";
 import { usePostalCodeInfo } from "@/features/logistics/components/use-postal-code";
 import { AddressMapPreview, buildAddressPreview } from "@/features/checkout/components/address-map-preview";
@@ -426,8 +427,13 @@ export function WholesaleV2Checkout({ products, settings, shippingRule, business
   // Con Andreani/Correo/reparto propio prendidos, el envío sale del CP: hasta que haya una opción elegida no se muestra
   // la tabla de respaldo por provincia (puede estar en $0 y se leía como "Gratis"). Solo con la logística apagada se usa la tabla.
   const logisticsEnabled = shippingState.status !== "disabled";
-  const freeShippingThresholdReached = settings.freeShippingThresholdArs != null && subtotalArs >= settings.freeShippingThresholdArs;
-  const shippingQuote = !isExpreso && delivery.province && (!logisticsEnabled || selectedShippingOption)
+  // Envío por publicación: si un producto del pedido tiene su envío cargado, manda ese (igual que en el servidor).
+  const productDiscount = productShippingDiscount(availableLines.map((line) => ({ tiers: line.product.shippingTiers ?? [], quantity: line.quantity })));
+  const tieredLine = availableLines.find((line) => (line.product.shippingTiers ?? []).length > 0) ?? null;
+  const nextTier = tieredLine ? nextShippingTier(tieredLine.product.shippingTiers ?? [], tieredLine.quantity) : null;
+  const freeShippingThresholdReached =
+    productDiscount != null ? productDiscount >= 100 : settings.freeShippingThresholdArs != null && subtotalArs >= settings.freeShippingThresholdArs;
+  const generalShippingQuote = !isExpreso && delivery.province && (!logisticsEnabled || selectedShippingOption)
     ? calculateShippingQuote(
         subtotalArs,
         delivery.province,
@@ -436,6 +442,7 @@ export function WholesaleV2Checkout({ products, settings, shippingRule, business
         selectedShippingOption ? selectedShippingOption.carrierPriceArs : null,
       )
     : null;
+  const shippingQuote = generalShippingQuote && productDiscount != null ? applyProductShippingDiscount(generalShippingQuote, productDiscount) : generalShippingQuote;
   const pricing = calculateWholesalePricing({
     lines: availableLines.map((line) => ({ priceArs: line.product.priceArs, quantity: line.quantity })),
     extraDiscountPercentage: customer?.extraDiscountPercentage ?? 0,
@@ -450,7 +457,20 @@ export function WholesaleV2Checkout({ products, settings, shippingRule, business
   const amountToFreeShipping = freeShippingThreshold ? Math.max(0, freeShippingThreshold - subtotalArs) : 0;
   const amountToShippingDiscount = shippingRule.discountThresholdArs ? Math.max(0, shippingRule.discountThresholdArs - subtotalArs) : 0;
   const shippingDiscountPercentage = shippingRule.discountPercentage ?? 0;
-  const shippingNudge = !shippingQuote
+  const tierUnit = tieredLine && tieredLine.product.displays >= 10 && tieredLine.product.displays < 100 ? "bulto" : "unidad";
+  const productShippingNudge =
+    productDiscount == null
+      ? null
+      : productDiscount >= 100
+        ? "Ya tenés envío gratis."
+        : nextTier
+          ? `${productDiscount > 0 ? `Tenés ${productDiscount}% off en el envío. ` : ""}Con ${nextTier.fromUnits} ${tierUnit}${nextTier.fromUnits === 1 ? "" : "s"} ${
+              nextTier.discountPercentage >= 100 ? "el envío es gratis" : `tenés ${nextTier.discountPercentage}% off en el envío`
+            }.`
+          : productDiscount > 0
+            ? `Tenés ${productDiscount}% off en el envío.`
+            : null;
+  const shippingNudge = productDiscount != null ? productShippingNudge : !shippingQuote
     ? freeShippingThresholdReached
       ? "Ya tenés envío gratis."
       : shippingDiscountPercentage > 0 && amountToShippingDiscount === 0 && shippingRule.discountThresholdArs

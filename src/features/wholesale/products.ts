@@ -1,3 +1,4 @@
+import { parseShippingTiers } from "@/features/wholesale-v2/shipping-tiers";
 import { revalidatePath } from "next/cache";
 import { cache } from "react";
 
@@ -83,6 +84,7 @@ export function toWholesaleSaleProduct(product: PublicWholesaleProduct): Wholesa
     goesAlone: wholesaleGoesAlone(product),
     media: parseWholesaleMedia(product.media),
     imageFit: product.imageFit === "cover" ? "cover" : "contain",
+    shippingTiers: parseShippingTiers(product.shippingTiers),
   };
 }
 

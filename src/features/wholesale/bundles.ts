@@ -341,6 +341,8 @@ export type WholesaleSaleProduct = {
   // Versión nueva: fotos y videos extra y cómo entra la foto en la tarjeta.
   media?: { type: "image" | "video"; url: string }[];
   imageFit?: "contain" | "cover";
+  // Envío propio del producto (escalones por unidades). Si está cargado, manda sobre el envío gratis general.
+  shippingTiers?: { fromUnits: number; discountPercentage: number }[];
 };
 
 export type WholesaleCartLine<P extends WholesaleSaleProduct = WholesaleSaleProduct> = {
