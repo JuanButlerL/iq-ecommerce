@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { AnnouncementMarquee } from "@/components/layout/announcement-marquee";
 import { hasWholesaleAccess } from "@/features/wholesale/access";
 import { WholesalePasswordGate } from "@/features/wholesale/components/wholesale-password-gate";
+import { WholesaleCartPruner } from "@/features/wholesale/components/wholesale-cart-pruner";
 import { WholesaleOrderBar } from "@/features/wholesale/components/wholesale-product-grid";
 import { buildWholesaleProductTheme } from "@/features/wholesale/product-theme";
 import { getPublicWholesaleProducts, toWholesaleSaleProduct } from "@/features/wholesale/products";
@@ -321,6 +322,7 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
             </Box>
           ) : null}
         </div>
+        <WholesaleCartPruner productIds={products.map((product) => product.id)} />
         <WholesaleOrderBar products={products} minDisplays={wholesaleSettings.minDisplays} />
       </Section>
 

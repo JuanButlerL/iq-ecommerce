@@ -26,6 +26,9 @@ type WholesaleCartState = {
   // Suma unidades; si es una caja con los mismos sabores que otra ya cargada, se suman en la misma línea.
   addItem: (item: { productId: string; quantity: number; selection?: WholesaleSelection }) => void;
   clear: () => void;
+  // Saca las líneas de productos que ya no se venden (ocultos o borrados en el admin). Quedaban guardadas en el
+  // navegador sin verse en el carrito, pero bloqueaban el Paso 1 ("va solo en el pedido").
+  keepOnly: (productIds: string[]) => void;
 };
 
 function clampQuantity(quantity: number) {
@@ -68,6 +71,12 @@ export const useWholesaleCartStore = create<WholesaleCartState>()(
         });
       },
       clear: () => set({ items: [] }),
+      keepOnly: (productIds) => {
+        const known = new Set(productIds);
+        const items = get().items;
+        const next = items.filter((item) => known.has(item.productId));
+        if (next.length !== items.length) set({ items: next });
+      },
     }),
     {
       name: "iqkids-wholesale-cart",

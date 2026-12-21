@@ -1,3 +1,4 @@
+import { WholesaleCartPruner } from "@/features/wholesale/components/wholesale-cart-pruner";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
@@ -39,6 +40,8 @@ export default async function WholesaleCartPage() {
       : [];
 
   return (
+    <>
+    <WholesaleCartPruner productIds={products.map((product) => product.id)} />
     <WholesaleV2Checkout
       products={products.map(toWholesaleSaleProduct)}
       settings={{
@@ -65,5 +68,6 @@ export default async function WholesaleCartPage() {
       businessTypes={content.contact.businessTypes}
       trustedCustomers={trustedCustomers.map(toWholesaleCustomerProfile)}
     />
+    </>
   );
 }

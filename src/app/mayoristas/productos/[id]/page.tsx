@@ -1,3 +1,4 @@
+import { WholesaleCartPruner } from "@/features/wholesale/components/wholesale-cart-pruner";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -55,6 +56,7 @@ export default async function WholesaleProductPage({ params }: { params: Promise
 
   return (
     <Container className="space-y-14 py-12 md:py-16">
+      <WholesaleCartPruner productIds={products.map((item) => item.id)} />
       <MetaPixelEvent
         custom
         eventName={WHOLESALE_META_EVENTS.viewContent}
