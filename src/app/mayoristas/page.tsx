@@ -445,19 +445,22 @@ export default async function WholesalePage({ searchParams }: { searchParams: Pr
       {/* Registro */}
       <Section id="registro" tone={tone("registro")}>
         <Heading title={t(page.register.title)} lead={t(page.register.lead) || undefined} />
-        <Box className="max-w-[640px]">
-          <h3 className="font-display text-[22px]">{t(page.register.boxTitle)}</h3>
-          {page.register.chips.length > 0 ? (
-            <div className="my-3.5 flex flex-wrap gap-2">
-              {page.register.chips.map((chip) => (
-                <span key={chip} className="rounded-full border-2 border-[#F4D5DA] bg-white px-3.5 py-1 text-[13.5px] font-semibold">
-                  {t(chip)}
-                </span>
-              ))}
-            </div>
-          ) : null}
-          {page.register.text ? <p className="text-[15px] text-brand-ink/70">{t(page.register.text)}</p> : null}
-          <Link href="/mayoristas/registro" className={cn(primaryButton, "mt-4")}>
+        {/* A todo el ancho: texto a la izquierda y botón a la derecha, sin dejar el costado vacío en la compu. */}
+        <Box className="grid items-center gap-5 md:grid-cols-[1fr_auto] md:gap-10">
+          <div className="min-w-0">
+            <h3 className="font-display text-[22px]">{t(page.register.boxTitle)}</h3>
+            {page.register.chips.length > 0 ? (
+              <div className="my-3.5 flex flex-wrap gap-2">
+                {page.register.chips.map((chip) => (
+                  <span key={chip} className="rounded-full border-2 border-[#F4D5DA] bg-white px-3.5 py-1 text-[13.5px] font-semibold">
+                    {t(chip)}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {page.register.text ? <p className="max-w-[640px] text-[15px] text-brand-ink/70">{t(page.register.text)}</p> : null}
+          </div>
+          <Link href="/mayoristas/registro" className={cn(primaryButton, "justify-self-start md:justify-self-end")}>
             {t(page.register.buttonLabel) || "Registrar mi negocio →"}
           </Link>
         </Box>
