@@ -97,3 +97,13 @@ test('ARCA XML helpers read results, errors and observations', () => {
   const rejected = '<Errors><Err><Code>10246</Code><Msg>Falta CondicionIVAReceptorId &amp; otros</Msg></Err></Errors>';
   assert.deepEqual(JSON.parse(JSON.stringify(xml.codeMessages(rejected, 'Errors', 'Err'))), [{ code: 10246, message: 'Falta CondicionIVAReceptorId & otros' }]);
 });
+
+const words = load('src/features/invoicing/amount-words.ts');
+
+test('amount in words reads like a check', () => {
+  assert.equal(words.amountInWords(30000), 'Son pesos treinta mil con 00/100');
+  assert.equal(words.amountInWords(21487.6), 'Son pesos veintiún mil cuatrocientos ochenta y siete con 60/100');
+  assert.equal(words.amountInWords(1100), 'Son pesos mil cien con 00/100');
+  assert.equal(words.amountInWords(1001000), 'Son pesos un millón mil con 00/100');
+  assert.equal(words.amountInWords(2516.15), 'Son pesos dos mil quinientos dieciséis con 15/100');
+});
