@@ -637,6 +637,8 @@ model WholesaleSettings {
   // Remitos automáticos: punto de venta y próximo número a usar (editable en Admin > Mayorista > Condiciones).
   remitoPointOfSale              Int      @default(1) @map("remito_point_of_sale")
   remitoNextNumber               Int      @default(1) @map("remito_next_number")
+  // Displays por caja (bulto) para calcular los bultos del remito.
+  remitoDisplaysPerBulto         Int      @default(10) @map("remito_displays_per_bulto")
   updatedAt                      DateTime @updatedAt @map("updated_at")
 
   @@map("wholesale_settings")

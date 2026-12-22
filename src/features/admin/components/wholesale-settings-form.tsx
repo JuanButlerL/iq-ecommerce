@@ -26,6 +26,7 @@ type WholesaleSettingsFormProps = {
     orderNotificationEmails: string[];
     remitoPointOfSale: number;
     remitoNextNumber: number;
+    remitoDisplaysPerBulto: number;
   };
   bankAccount: { alias: string; cbu: string; holder: string } | null;
 };
@@ -66,6 +67,7 @@ export function WholesaleSettingsForm({ settings, bankAccount }: WholesaleSettin
     orderNotificationEmails: settings.orderNotificationEmails.join("\n"),
     remitoPointOfSale: String(settings.remitoPointOfSale),
     remitoNextNumber: String(settings.remitoNextNumber),
+    remitoDisplaysPerBulto: String(settings.remitoDisplaysPerBulto),
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +101,7 @@ export function WholesaleSettingsForm({ settings, bankAccount }: WholesaleSettin
             .filter(Boolean),
           remitoPointOfSale: Number.parseInt(values.remitoPointOfSale, 10) || 0,
           remitoNextNumber: Number.parseInt(values.remitoNextNumber, 10) || 0,
+          remitoDisplaysPerBulto: Number.parseInt(values.remitoDisplaysPerBulto, 10) || 0,
         }),
       });
       const payload = await response.json();
@@ -209,12 +212,15 @@ export function WholesaleSettingsForm({ settings, bankAccount }: WholesaleSettin
         title="Remitos"
         description="Los pedidos web que se entregan en un expreso llevan un remito automático, numerado en orden (los de sucursal Andreani van con su etiqueta). La misma serie usan los remitos de la AppSheet."
       >
-        <div className="grid gap-4 md:grid-cols-[200px_200px_1fr] md:items-end">
+        <div className="grid gap-4 md:grid-cols-[160px_160px_160px_1fr] md:items-end">
           <Field label="Punto de venta">
             <Input type="number" inputMode="numeric" min={1} max={9999} step={1} value={values.remitoPointOfSale} onChange={(event) => set("remitoPointOfSale", event.target.value)} />
           </Field>
           <Field label="Próximo número">
             <Input type="number" inputMode="numeric" min={1} step={1} value={values.remitoNextNumber} onChange={(event) => set("remitoNextNumber", event.target.value)} />
+          </Field>
+          <Field label="Displays por caja">
+            <Input type="number" inputMode="numeric" min={0} step={1} value={values.remitoDisplaysPerBulto} onChange={(event) => set("remitoDisplaysPerBulto", event.target.value)} />
           </Field>
           <p className="pb-2 text-sm text-brand-ink/70">
             El próximo remito sale como{" "}

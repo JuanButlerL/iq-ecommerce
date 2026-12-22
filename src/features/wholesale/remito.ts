@@ -218,7 +218,20 @@ export type RemitoDocument = {
   recipient: { name: string; ids: string | null; address: string | null; email: string | null; phone: string | null };
   delivery: { title: string; lines: string[] };
   rows: RemitoRow[];
+  // Displays por caja (bulto): con eso se calculan los bultos de cada renglón y el total. 0 = columna en blanco.
+  displaysPerBulto?: number;
 };
+
+const SUELTAS_CODES = new Set(["PT0004", "PT0005", "PT0006"]);
+
+function isDisplayRow(row: RemitoRow) {
+  return !SUELTAS_CODES.has(row.code) && !/sueltas/i.test(row.product);
+}
+
+async function getDisplaysPerBulto() {
+  const settings = await prisma.wholesaleSettings.findUnique({ where: { id: "default" }, select: { remitoDisplaysPerBulto: true } });
+  return settings?.remitoDisplaysPerBulto ?? 10;
+}
 
 // Datos del remito de un pedido web (asigna el número si corresponde).
 async function orderRemitoDocument(orderId: string): Promise<RemitoDocument | null> {
@@ -280,6 +293,7 @@ async function orderRemitoDocument(orderId: string): Promise<RemitoDocument | nu
 export async function buildRemitoPdf(orderId: string): Promise<{ pdf: Uint8Array; fileName: string } | null> {
   const document = await orderRemitoDocument(orderId);
   if (!document) return null;
+  document.displaysPerBulto = await getDisplaysPerBulto();
   return { pdf: await renderRemitoPdf(document), fileName: `remito-${document.number}.pdf` };
 }
 
@@ -343,10 +357,19 @@ export async function renderRemitoPdf(data: RemitoDocument): Promise<Uint8Array>
     const label = Number.isInteger(value) ? String(value) : value.toLocaleString("es-AR", { maximumFractionDigits: 2 });
     page.drawText(label, { x: unitsRight - font.widthOfTextAtSize(label, 10), y: rowY, size: 10, font, color: TEXT });
   };
+  const perBulto = data.displaysPerBulto && data.displaysPerBulto > 0 ? data.displaysPerBulto : 0;
+  // "1 + 3": una caja completa y 3 displays sueltos de ese sabor.
+  const bultosLabel = (units: number) => {
+    const full = Math.floor(units / perBulto);
+    const rest = Math.round(units - full * perBulto);
+    if (!rest) return String(full);
+    return full ? `${full} + ${rest}` : `+ ${rest}`;
+  };
   for (const row of data.rows.slice(0, 18)) {
     text(row.code, columns.code, y, 10, regular, columns.product - columns.code - 8);
     text(row.product, columns.product, y, 10, regular, columns.units - columns.product - 10);
     drawUnits(row.units, y, regular);
+    if (perBulto && isDisplayRow(row)) text(bultosLabel(row.units), columns.bultos, y, 10, regular, RIGHT - columns.bultos);
     y -= 16;
   }
   rule(y + 8);
@@ -357,7 +380,14 @@ export async function renderRemitoPdf(data: RemitoDocument): Promise<Uint8Array>
     y,
     bold,
   );
-  text("____", 512, y);
+  const totalDisplays = data.rows.filter(isDisplayRow).reduce((sum, row) => sum + row.units, 0);
+  if (perBulto) {
+    text(String(Math.ceil(totalDisplays / perBulto)), columns.bultos, y, 10, bold);
+    y -= 14;
+    text(`Bultos de ${perBulto} displays. "1 + 3" = 1 caja completa y 3 displays sueltos de ese sabor.`, LEFT, y, 8);
+  } else {
+    text("____", 512, y);
+  }
 
   // Recibí conforme
   y -= 30;
@@ -458,6 +488,7 @@ export async function buildAppRemitoPdf(id: string): Promise<{ pdf: Uint8Array; 
   if (!remito) return null;
   const document = appRemitoDocument(remito);
   if (!document) return null;
+  document.displaysPerBulto = await getDisplaysPerBulto();
   return { pdf: await renderRemitoPdf(document), fileName: `remito-${document.number}.pdf` };
 }
 
