@@ -1069,6 +1069,9 @@ model Order {
   shippingZoneName                String?                @map("shipping_zone_name")
   estimatedDispatchDate           DateTime?              @map("estimated_dispatch_date") @db.Date
   shipment                        Shipment?
+  // Facturación ARCA (dic-2026): un pedido marcado como prueba no se factura.
+  isTestOrder                     Boolean                @default(false) @map("is_test_order")
+  invoices                        Invoice[]
 
   @@index([couponId], map: "orders_coupon_idx")
   @@index([createdAt], map: "orders_created_at_idx")
@@ -1721,4 +1724,81 @@ model ShipmentEvent {
 
   @@index([shipmentId, createdAt], map: "shipment_events_shipment_idx")
   @@map("shipment_events")
+}
+
+// Facturación electrónica ARCA (WSFEv1). Una factura por venta; las notas de crédito anulan una factura.
+enum InvoiceKind {
+  INVOICE
+  CREDIT_NOTE
+}
+
+enum InvoiceStatus {
+  PENDING
+  ISSUING
+  AUTHORIZED
+  ERROR
+  SKIPPED
+}
+
+enum InvoiceSource {
+  WEB_ORDER
+  MERCADO_LIBRE
+  APPSHEET
+}
+
+model Invoice {
+  id                     String        @id @default(uuid()) @db.Uuid
+  source                 InvoiceSource @default(WEB_ORDER)
+  orderId                String?       @map("order_id") @db.Uuid
+  // Venta de Mercado Libre o movimiento de la AppSheet, según source.
+  externalRef            String?       @map("external_ref")
+  kind                   InvoiceKind   @default(INVOICE)
+  status                 InvoiceStatus @default(PENDING)
+  environment            String
+  letter                 String
+  cbteType               Int           @map("cbte_type")
+  pointOfSale            Int           @map("point_of_sale")
+  number                 Int?
+  cbteDate               String?       @map("cbte_date")
+  cae                    String?
+  caeExpiresAt           DateTime?     @map("cae_expires_at") @db.Date
+  issuedAt               DateTime?     @map("issued_at")
+  docType                Int           @map("doc_type")
+  docNumber              String        @map("doc_number")
+  receiverIvaConditionId Int           @map("receiver_iva_condition_id")
+  receiverName           String        @map("receiver_name")
+  receiverAddress        String?       @map("receiver_address")
+  totalArs               Decimal       @map("total_ars") @db.Decimal(14, 2)
+  netArs                 Decimal       @map("net_ars") @db.Decimal(14, 2)
+  ivaArs                 Decimal       @map("iva_ars") @db.Decimal(14, 2)
+  // Renglones tal cual se imprimen: [{ description, quantity, unitPriceArs, totalArs }] con IVA incluido.
+  lines                  Json
+  creditedInvoiceId      String?       @map("credited_invoice_id") @db.Uuid
+  reason                 String?
+  attempts               Int           @default(0)
+  lastError              String?       @map("last_error")
+  nextAttemptAt          DateTime?     @map("next_attempt_at")
+  createdBy              String?       @map("created_by")
+  createdAt              DateTime      @default(now()) @map("created_at")
+  updatedAt              DateTime      @updatedAt @map("updated_at")
+  order                  Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  creditedInvoice        Invoice?      @relation("InvoiceCreditNotes", fields: [creditedInvoiceId], references: [id], onDelete: SetNull)
+  creditNotes            Invoice[]     @relation("InvoiceCreditNotes")
+
+  @@unique([environment, pointOfSale, cbteType, number], map: "invoices_number_key")
+  @@index([orderId], map: "invoices_order_idx")
+  @@index([status, nextAttemptAt], map: "invoices_status_idx")
+  @@index([source, externalRef], map: "invoices_external_idx")
+  @@map("invoices")
+}
+
+// Ticket de acceso de ARCA (WSAA): dura 12 horas y ARCA no da otro mientras siga vigente, así que se guarda.
+model ArcaAccessTicket {
+  id          String   @id
+  token       String
+  sign        String
+  expiresAt   DateTime @map("expires_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("arca_access_tickets")
 }

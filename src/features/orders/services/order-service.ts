@@ -39,6 +39,7 @@ import type { CheckoutInput } from "@/lib/validations/checkout";
 import { buildNextOrderNumber, buildOrderNumberPrefix } from "@/lib/utils/order-number";
 import { ensureMercadoPagoPreference } from "@/features/orders/services/mercado-pago-service";
 import { ensureMarketingSession, logMarketingEvent, logOrderConfirmedFromStoredAttribution } from "@/features/marketing/attribution-service";
+import { queueOrderInvoice } from "@/features/invoicing/invoice-service";
 
 function buildProductPromoNote(lines: Array<Parameters<typeof getProductLinePricing>[0] & { name: string }>) {
   const promos = lines.flatMap((line) => {
@@ -584,6 +585,9 @@ export async function attachPaymentProof(orderNumber: string, file: File, detail
     });
   });
 
+  // Factura electrónica: sale con el comprobante subido, sin esperar aprobación (Nico, 22/12/2026).
+  queueOrderInvoice(order.id, "customer");
+
   const syncResult = await syncOrder(order.id).catch(async (syncError) => {
     const message = syncError instanceof Error ? syncError.message : "Sync error";
 
@@ -708,6 +712,10 @@ export async function updateOrderStatus(orderId: string, status: OrderStatus, no
   });
   if (status === OrderStatus.PAID || status === OrderStatus.PROOF_UPLOADED) {
     await logOrderConfirmedFromStoredAttribution(orderId);
+  }
+  // Factura electrónica (si el pedido todavía no tiene una): pagado, comprobante o cuenta corriente en preparación.
+  if (status === OrderStatus.PAID || status === OrderStatus.PROOF_UPLOADED || status === OrderStatus.PREPARING) {
+    queueOrderInvoice(orderId, changedBy);
   }
 
   // El cambio de estado hecho desde el admin también tiene que llegar a la planilla.

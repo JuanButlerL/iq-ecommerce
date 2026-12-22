@@ -9,6 +9,8 @@ import { OrderShipmentCard } from "@/features/logistics/components/order-shipmen
 import { getCouponDiscountLabel } from "@/features/coupons/lib/coupon-pricing";
 import { PAYMENT_METHOD_LABELS } from "@/features/orders/labels";
 import { getOrderDetail } from "@/features/orders/queries";
+import { OrderInvoicePanel } from "@/features/invoicing/components/order-invoice-panel";
+import { getOrderInvoicePanelData } from "@/features/invoicing/queries";
 import { formatRemitoNumber, remitoUrl } from "@/features/wholesale/remito";
 import { TAX_CONDITION_LABELS, getInvoiceType } from "@/features/wholesale/tax-condition";
 import { requireAdminSection } from "@/lib/auth/admin";
@@ -37,6 +39,7 @@ export default async function AdminOrderDetailPage({
   const taxIdLabel = isWholesale ? "CUIT" : "DNI";
   const latestProof = order.paymentProofs[0];
   const proofUrl = latestProof ? await createPaymentProofSignedUrl(latestProof.storagePath) : null;
+  const invoicePanel = await getOrderInvoicePanelData(order.id);
 
   return (
     <div className="space-y-6">
@@ -293,6 +296,9 @@ export default async function AdminOrderDetailPage({
               </div>
             </Card>
           ) : null}
+          <Card className="p-6">
+            <OrderInvoicePanel orderId={order.id} isTestOrder={order.isTestOrder} {...invoicePanel} />
+          </Card>
           <Card className="space-y-4 p-6">
             <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand-ink/50">Estados</p>
             <div className="space-y-3">

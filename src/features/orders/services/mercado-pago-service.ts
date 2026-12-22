@@ -25,6 +25,7 @@ import { syncOrder } from "@/features/orders/services/sync-service";
 import { cancelShipmentForOrder, releaseShipment } from "@/features/logistics/shipments";
 import { markCartRecoveryConverted } from "@/features/cart-recovery/services";
 import { logOrderConfirmedFromStoredAttribution } from "@/features/marketing/attribution-service";
+import { queueOrderInvoice } from "@/features/invoicing/invoice-service";
 
 type MercadoPagoOrderRecord = Prisma.OrderGetPayload<{
   include: {
@@ -402,8 +403,9 @@ async function upsertMercadoPagoPayment(
     });
   }
 
-  // Pago acreditado: se genera la etiqueta. Cancelado o vencido: se cancela el envío.
+  // Pago acreditado: se factura (sin esperar) y se genera la etiqueta. Cancelado o vencido: se cancela el envío.
   if (transitionApplied && nextPaymentStatus === "PAID" && order.paymentStatus !== "PAID") {
+    queueOrderInvoice(order.id, webhookEventId ? "mercadopago:webhook" : "mercadopago:return");
     await releaseShipment(order.id, webhookEventId ? "mercadopago:webhook" : "mercadopago:return").catch((error) => {
       console.error("[logistica] no se pudo liberar el envío del pedido pagado", { orderId: order.id, error });
     });

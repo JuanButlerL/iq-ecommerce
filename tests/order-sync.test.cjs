@@ -58,6 +58,7 @@ const { isOutOfSync } = load('src/features/orders/services/sync-service.ts', {
   '@/lib/integrations/sheets/factory': {},
   '@/features/wholesale/bundles': {},
   '@/features/wholesale/tax-condition': {},
+  '@/features/wholesale/remito': { ensureOrderRemito: async () => null, formatRemitoNumber: () => '', remitoUrl: () => '' },
   '@/lib/storage/payment-proofs': {},
   '@/lib/storage/shipping-labels': {},
   '@/lib/utils/datetime': {},

@@ -1,0 +1,348 @@
+import { InvoiceKind, InvoiceSource, InvoiceStatus, Prisma, type Invoice } from "@prisma/client";
+
+import { prisma } from "@/lib/db/prisma";
+
+import { getArcaConfig, type ArcaConfig } from "./arca/config";
+import { ArcaRejectedError, getAuthorizedCbte, lastAuthorizedNumber, requestCae } from "./arca/wsfe";
+import { ALIC_IVA_21_ID, arcaDate, buildOrderLines, creditNoteTypeFor, resolveReceiver, splitIvaIncluded } from "./rules";
+
+// Facturación automática de los pedidos de la web (Nico, 22/12/2026): una factura por pedido, apenas se paga con
+// Mercado Pago o se sube el comprobante de transferencia, sin esperar aprobación. Un pedido marcado como prueba no se
+// factura, y una factura emitida sólo se anula con nota de crédito (botón del admin).
+
+// Estados en los que el pedido ya se factura. Cuenta corriente (mayorista) factura al pasar a preparación.
+const BILLABLE_STATUSES = new Set(["PAID", "PROOF_UPLOADED", "PREPARING", "SHIPPED", "DELIVERED"]);
+const MAX_AUTOMATIC_ATTEMPTS = 8;
+const LOCK_ID = "lock:wsfe";
+const LOCK_LEASE_MS = 2 * 60 * 1000;
+
+export function isInvoicingEnabled() {
+  return getArcaConfig().enabled;
+}
+
+function retryDelayMs(attempts: number) {
+  // 1, 2, 4, 8... minutos, hasta 2 horas.
+  return Math.min(2 * 60 * 60 * 1000, 60 * 1000 * 2 ** Math.max(0, attempts - 1));
+}
+
+// Un solo proceso pide números a ARCA a la vez: si dos pidieran el mismo número, ARCA rechaza uno. Es un "lease" en la base
+// (vence solo si el proceso se corta), así no depende de que Prisma use siempre la misma conexión.
+async function withWsfeLock<T>(work: () => Promise<T>): Promise<T> {
+  const deadline = Date.now() + 90_000;
+  const owner = `${process.pid}-${Math.random().toString(36).slice(2)}`;
+  await prisma.$executeRaw`
+    INSERT INTO arca_access_tickets (id, token, sign, expires_at, updated_at)
+    VALUES (${LOCK_ID}, '', '', to_timestamp(0), now())
+    ON CONFLICT (id) DO NOTHING`;
+  for (;;) {
+    const acquired = await prisma.$executeRaw`
+      UPDATE arca_access_tickets SET token = ${owner}, expires_at = now() + make_interval(secs => ${LOCK_LEASE_MS / 1000}), updated_at = now()
+      WHERE id = ${LOCK_ID} AND expires_at < now()`;
+    if (acquired === 1) break;
+    if (Date.now() > deadline) throw new Error("La facturación está ocupada con otro comprobante; se reintenta en unos minutos.");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  try {
+    return await work();
+  } finally {
+    await prisma.$executeRaw`UPDATE arca_access_tickets SET expires_at = to_timestamp(0), updated_at = now() WHERE id = ${LOCK_ID} AND token = ${owner}`;
+  }
+}
+
+function toNumber(value: Prisma.Decimal | number) {
+  return typeof value === "number" ? value : value.toNumber();
+}
+
+function arcaDateToDate(value: string) {
+  return value ? new Date(`${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}T00:00:00Z`) : null;
+}
+
+// Pide el CAE de un comprobante pendiente. Devuelve la factura actualizada.
+export async function processInvoice(invoiceId: string): Promise<Invoice> {
+  const config = getArcaConfig();
+  return withWsfeLock(async () => {
+    const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { creditedInvoice: true } });
+    if (invoice.status === InvoiceStatus.AUTHORIZED || invoice.status === InvoiceStatus.SKIPPED) return invoice;
+    if (invoice.environment !== config.environment) {
+      return prisma.invoice.update({
+        where: { id: invoice.id },
+        data: { status: InvoiceStatus.ERROR, lastError: `Creada en ${invoice.environment} y el servidor está en ${config.environment}.`, nextAttemptAt: null },
+      });
+    }
+
+    try {
+      const last = await lastAuthorizedNumber(config, invoice.pointOfSale, invoice.cbteType);
+
+      // Un intento anterior se cortó después de pedir el número: si ARCA lo autorizó, lo recuperamos en vez de emitir otro.
+      if (invoice.status === InvoiceStatus.ISSUING && invoice.number && last >= invoice.number) {
+        const existing = await getAuthorizedCbte(config, invoice.pointOfSale, invoice.cbteType, invoice.number);
+        if (existing && existing.cae && existing.docNumber === invoice.docNumber && Math.abs(existing.total - toNumber(invoice.totalArs)) < 0.01) {
+          return prisma.invoice.update({
+            where: { id: invoice.id },
+            data: {
+              status: InvoiceStatus.AUTHORIZED,
+              cae: existing.cae,
+              caeExpiresAt: arcaDateToDate(existing.caeExpiresAt),
+              cbteDate: existing.cbteDate || invoice.cbteDate,
+              issuedAt: invoice.issuedAt ?? new Date(),
+              lastError: null,
+              nextAttemptAt: null,
+            },
+          });
+        }
+      }
+
+      const number = last + 1;
+      const cbteDate = arcaDate(new Date());
+      await prisma.invoice.update({
+        where: { id: invoice.id },
+        data: { status: InvoiceStatus.ISSUING, number, cbteDate, attempts: { increment: 1 } },
+      });
+
+      const credited = invoice.creditedInvoice;
+      const result = await requestCae(config, {
+        pointOfSale: invoice.pointOfSale,
+        cbteType: invoice.cbteType,
+        number,
+        cbteDate,
+        docType: invoice.docType,
+        docNumber: invoice.docNumber,
+        receiverIvaConditionId: invoice.receiverIvaConditionId,
+        total: toNumber(invoice.totalArs),
+        net: toNumber(invoice.netArs),
+        iva: toNumber(invoice.ivaArs),
+        ivaAliquotId: ALIC_IVA_21_ID,
+        associated:
+          credited && credited.number && credited.cbteDate
+            ? { cbteType: credited.cbteType, pointOfSale: credited.pointOfSale, number: credited.number, cbteDate: credited.cbteDate, cuit: config.cuit }
+            : null,
+      });
+
+      return prisma.invoice.update({
+        where: { id: invoice.id },
+        data: {
+          status: InvoiceStatus.AUTHORIZED,
+          cae: result.cae,
+          caeExpiresAt: arcaDateToDate(result.caeExpiresAt),
+          issuedAt: new Date(),
+          lastError: result.observations.length ? `Observaciones: ${result.observations.map((o) => `${o.code} ${o.message}`).join(" | ")}` : null,
+          nextAttemptAt: null,
+        },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const current = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+      const rejected = error instanceof ArcaRejectedError;
+      // Rechazo de ARCA: el número no se usó, se libera. Falla de red: se deja el número para verificarlo al reintentar.
+      return prisma.invoice.update({
+        where: { id: invoice.id },
+        data: {
+          status: rejected ? InvoiceStatus.ERROR : current.status === InvoiceStatus.ISSUING ? InvoiceStatus.ISSUING : InvoiceStatus.ERROR,
+          number: rejected ? null : current.number,
+          lastError: message.slice(0, 1000),
+          nextAttemptAt: rejected || current.attempts >= MAX_AUTOMATIC_ATTEMPTS ? null : new Date(Date.now() + retryDelayMs(current.attempts)),
+        },
+      });
+    }
+  });
+}
+
+const orderForInvoiceSelect = {
+  id: true,
+  channel: true,
+  orderStatus: true,
+  paymentMethod: true,
+  isTestOrder: true,
+  createdAt: true,
+  totalArs: true,
+  shippingArs: true,
+  customerFirstName: true,
+  customerLastName: true,
+  customerBusinessName: true,
+  customerTaxId: true,
+  customerTaxCondition: true,
+  addressLine: true,
+  addressNumber: true,
+  locality: true,
+  province: true,
+  items: { select: { productNameSnapshot: true, quantity: true, unitPriceArs: true, lineTotalArs: true, freeUnits: true } },
+} satisfies Prisma.OrderSelect;
+
+type OrderForInvoice = Prisma.OrderGetPayload<{ select: typeof orderForInvoiceSelect }>;
+
+export function shouldInvoiceOrder(
+  order: Pick<OrderForInvoice, "orderStatus" | "paymentMethod" | "isTestOrder" | "totalArs" | "createdAt">,
+  invoicingSince: Date | null,
+) {
+  if (!invoicingSince || order.createdAt < invoicingSince) return false;
+  if (order.isTestOrder || order.totalArs <= 0) return false;
+  if (order.paymentMethod === "DEFERRED") return ["PREPARING", "SHIPPED", "DELIVERED"].includes(order.orderStatus);
+  return BILLABLE_STATUSES.has(order.orderStatus);
+}
+
+export function buildInvoiceDataForOrder(order: OrderForInvoice, config: ArcaConfig) {
+  // Minorista: consumidor final con el DNI del checkout. Mayorista: la condición y el CUIT que cargó el cliente.
+  const receiver = resolveReceiver(order.channel === "WHOLESALE" ? order.customerTaxCondition : null, order.customerTaxId);
+  const amounts = splitIvaIncluded(order.totalArs);
+  const personName = `${order.customerFirstName} ${order.customerLastName}`.trim();
+  const address = [order.addressLine, order.addressNumber].filter(Boolean).join(" ");
+  return {
+    source: InvoiceSource.WEB_ORDER,
+    orderId: order.id,
+    kind: InvoiceKind.INVOICE,
+    status: InvoiceStatus.PENDING,
+    environment: config.environment,
+    letter: receiver.letter,
+    cbteType: receiver.cbteType,
+    pointOfSale: config.pointOfSale,
+    docType: receiver.docType,
+    docNumber: receiver.docNumber,
+    receiverIvaConditionId: receiver.ivaConditionId,
+    receiverName: (order.channel === "WHOLESALE" && order.customerBusinessName) || personName || "Consumidor final",
+    receiverAddress: [address, order.locality, order.province].filter(Boolean).join(", ") || null,
+    totalArs: amounts.total,
+    netArs: amounts.net,
+    ivaArs: amounts.iva,
+    lines: buildOrderLines(order),
+  };
+}
+
+// Crea (si corresponde y no existe) la factura del pedido y pide el CAE. No tira error: el pedido sigue igual si ARCA falla.
+// Con allowReissue (botón "Facturar ahora" del admin) se puede volver a facturar un pedido cuya factura se anuló.
+export async function ensureOrderInvoice(orderId: string, createdBy = "system", allowReissue = false) {
+  const config = getArcaConfig();
+  if (!config.enabled) return null;
+  try {
+    const order = await prisma.order.findUnique({ where: { id: orderId }, select: orderForInvoiceSelect });
+    if (!order || !shouldInvoiceOrder(order, config.invoicingSince)) return null;
+
+    let invoice = await prisma.invoice.findFirst({
+      where: { orderId, kind: InvoiceKind.INVOICE, environment: config.environment, status: { not: InvoiceStatus.SKIPPED } },
+      orderBy: { createdAt: "desc" },
+      include: { creditNotes: { where: { status: { not: InvoiceStatus.SKIPPED } }, select: { id: true } } },
+    });
+    // Ya facturado (y no anulado): no se vuelve a facturar.
+    if (invoice && invoice.creditNotes.length === 0) {
+      if (invoice.status === InvoiceStatus.PENDING) return processInvoice(invoice.id);
+      return invoice;
+    }
+    if (invoice && invoice.creditNotes.length > 0 && !allowReissue) return invoice;
+
+    invoice = await prisma.invoice.create({ data: { ...buildInvoiceDataForOrder(order, config), createdBy }, include: { creditNotes: true } });
+    return processInvoice(invoice.id);
+  } catch (error) {
+    console.error("[facturacion] no se pudo facturar el pedido", { orderId, error });
+    return null;
+  }
+}
+
+// Para llamar sin esperar (después de responderle al cliente).
+export function queueOrderInvoice(orderId: string, createdBy = "system") {
+  if (!isInvoicingEnabled()) return;
+  void ensureOrderInvoice(orderId, createdBy);
+}
+
+// Anula una factura con una nota de crédito por el total.
+export async function issueCreditNote(invoiceId: string, reason: string, createdBy: string) {
+  const config = getArcaConfig();
+  const invoice = await prisma.invoice.findUniqueOrThrow({
+    where: { id: invoiceId },
+    include: { creditNotes: { where: { status: { not: InvoiceStatus.SKIPPED } } } },
+  });
+  if (invoice.kind !== InvoiceKind.INVOICE || invoice.status !== InvoiceStatus.AUTHORIZED) {
+    throw new Error("Sólo se puede anular una factura ya autorizada por ARCA.");
+  }
+  if (invoice.creditNotes.length > 0) {
+    const pending = invoice.creditNotes.find((note) => note.status !== InvoiceStatus.AUTHORIZED);
+    if (pending) return processInvoice(pending.id);
+    throw new Error("Esta factura ya tiene nota de crédito.");
+  }
+  const note = await prisma.invoice.create({
+    data: {
+      source: invoice.source,
+      orderId: invoice.orderId,
+      externalRef: invoice.externalRef,
+      kind: InvoiceKind.CREDIT_NOTE,
+      status: InvoiceStatus.PENDING,
+      environment: config.environment,
+      letter: invoice.letter,
+      cbteType: creditNoteTypeFor(invoice.cbteType),
+      pointOfSale: invoice.pointOfSale,
+      docType: invoice.docType,
+      docNumber: invoice.docNumber,
+      receiverIvaConditionId: invoice.receiverIvaConditionId,
+      receiverName: invoice.receiverName,
+      receiverAddress: invoice.receiverAddress,
+      totalArs: invoice.totalArs,
+      netArs: invoice.netArs,
+      ivaArs: invoice.ivaArs,
+      lines: invoice.lines as Prisma.InputJsonValue,
+      creditedInvoiceId: invoice.id,
+      reason: reason.slice(0, 300) || null,
+      createdBy,
+    },
+  });
+  return processInvoice(note.id);
+}
+
+// Marca o desmarca un pedido como prueba. Si su factura todavía no salió, se descarta.
+export async function setOrderTestFlag(orderId: string, isTest: boolean) {
+  await prisma.order.update({ where: { id: orderId }, data: { isTestOrder: isTest } });
+  if (isTest) {
+    await prisma.invoice.updateMany({
+      where: { orderId, kind: InvoiceKind.INVOICE, status: { in: [InvoiceStatus.PENDING, InvoiceStatus.ERROR] } },
+      data: { status: InvoiceStatus.SKIPPED, nextAttemptAt: null, lastError: "Pedido marcado como prueba." },
+    });
+  }
+}
+
+// Reintento manual desde el admin de una factura con error.
+export async function retryInvoice(invoiceId: string) {
+  const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId } });
+  if (invoice.status === InvoiceStatus.AUTHORIZED || invoice.status === InvoiceStatus.SKIPPED) return invoice;
+  if (invoice.status === InvoiceStatus.ERROR) {
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { status: InvoiceStatus.PENDING, attempts: 0 } });
+  }
+  return processInvoice(invoice.id);
+}
+
+// Corre en el cron: pedidos facturables sin factura (por ejemplo si ARCA estaba caído) y reintentos pendientes.
+export async function processPendingInvoices(limit = 20) {
+  const config = getArcaConfig();
+  if (!config.enabled) return { enabled: false };
+
+  // Pedidos facturables que quedaron sin factura (por ejemplo, si el servidor se reinició justo después del pago).
+  const missing = await prisma.order.findMany({
+    where: {
+      createdAt: { gte: config.invoicingSince ?? new Date() },
+      updatedAt: { gte: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) },
+      isTestOrder: false,
+      orderStatus: { in: ["PAID", "PROOF_UPLOADED", "PREPARING", "SHIPPED", "DELIVERED"] },
+      invoices: { none: { kind: InvoiceKind.INVOICE, environment: config.environment } },
+    },
+    select: { id: true },
+    take: limit,
+  });
+  for (const { id } of missing) await ensureOrderInvoice(id, "cron");
+
+  const due = await prisma.invoice.findMany({
+    where: {
+      environment: config.environment,
+      OR: [
+        { status: InvoiceStatus.PENDING },
+        { status: { in: [InvoiceStatus.ERROR, InvoiceStatus.ISSUING] }, nextAttemptAt: { lte: new Date() } },
+      ],
+    },
+    orderBy: { createdAt: "asc" },
+    take: limit,
+    select: { id: true },
+  });
+  let authorized = 0;
+  let failed = 0;
+  for (const { id } of due) {
+    const result = await processInvoice(id).catch(() => null);
+    if (result?.status === InvoiceStatus.AUTHORIZED) authorized += 1;
+    else failed += 1;
+  }
+  return { enabled: true, created: missing.length, processed: due.length, authorized, failed };
+}
