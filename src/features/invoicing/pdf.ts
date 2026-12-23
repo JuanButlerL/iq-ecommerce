@@ -28,7 +28,7 @@ import {
 // receptor, renglones, totales (A con IVA discriminado, B con el IVA contenido de la Ley 27.743), CAE con
 // vencimiento y código QR. Si los renglones no entran en una hoja, sigue en otra con el mismo encabezado.
 
-// Datos del emisor. Ingresos brutos: completar con la constancia de inscripción de IKIFOODS.
+// Datos del emisor.
 const ISSUER = {
   name: "IKIFOODS SRL",
   brand: "IQ Kids",
@@ -37,7 +37,8 @@ const ISSUER = {
   addressLine1: "Alejandro Korn 3160, Bº Azzurra Tortugas L1060",
   addressLine2: "Manuel Alberti, Buenos Aires",
   ivaCondition: "IVA Responsable Inscripto",
-  grossIncome: "" as string,
+  // El contador confirmó que el número de Ingresos Brutos es el mismo CUIT.
+  grossIncome: "30-71893830-5",
   activityStart: "01/07/2025",
 };
 

@@ -10,6 +10,8 @@
 export const IVA_RATE = 0.21;
 // Código de alícuota 21% en las tablas de ARCA (FEParamGetTiposIva).
 export const ALIC_IVA_21_ID = 5;
+// Ojo: por web service ARCA no autoriza A ni B en $0 (10018/10020: pide IVA mayor a cero). Probado el 23/12/2026;
+// el mínimo que acepta es neto $1 + IVA $0,21.
 
 export const CBTE_TYPES = {
   FACTURA_A: 1,
