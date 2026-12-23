@@ -40,6 +40,16 @@ Motor propio en la web (WSAA + WSFEv1) que emite una factura por venta en el pun
 5. Cargar las variables con `ARCA_ENVIRONMENT=produccion` y `ARCA_INVOICING_SINCE` = momento del encendido.
 6. Mergear a main después del deploy.
 
+## API para Mercado Libre y AppSheet
+`POST /api/facturas/externa` con la clave en `x-invoice-key` o en `key` del cuerpo. La clave es
+`remitoToken("invoice-api")` (HMAC con el mismo secreto que los remitos): se genera en el servidor y se guarda en las
+propiedades de cada Apps Script como `WEB_INVOICE_KEY`.
+- `{"action":"issue","source":"MERCADO_LIBRE"|"APPSHEET","externalRef":"<id de movimiento>","receiver":{"name","taxId","taxCondition","address"},"paymentMethod":"MERCADO_PAGO"|"BANK_TRANSFER"|"ECHEQ"|"DEFERRED","lines":[{"description","quantity","unitPriceArs"}],"totalArs"}`
+  (precios con IVA). Pedir dos veces la misma venta devuelve la misma factura.
+- `{"action":"credit-note","source",...,"externalRef","reason"}` anula con nota de crédito por el total.
+- `{"action":"status","source","externalRef"}` devuelve factura y nota de crédito.
+- Las ventas en $0 se rechazan: ARCA no autoriza A ni B sin IVA por web service (siguen a mano en Factura en Línea).
+
 ## Rollback
 `ARCA_INVOICING_ENABLED=false` y reiniciar: deja de facturar sin tocar nada más. Las facturas ya emitidas
 tienen validez fiscal: se anulan solo con nota de crédito.
