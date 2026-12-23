@@ -213,3 +213,15 @@ export function buildQrUrl(input: {
   };
   return `https://www.afip.gob.ar/fe/qr/?p=${Buffer.from(JSON.stringify(payload)).toString("base64")}`;
 }
+
+// Condición de venta que se imprime en el comprobante, según cómo pagó el cliente (como la usa hoy Nico en ARCA).
+export const SALE_CONDITION_LABELS: Record<string, string> = {
+  MERCADO_PAGO: "Otros medios de pago electrónico",
+  BANK_TRANSFER: "Transferencia bancaria",
+  ECHEQ: "Cheque",
+  DEFERRED: "Cuenta corriente",
+};
+
+export function saleConditionFor(paymentMethod: string | null | undefined) {
+  return (paymentMethod && SALE_CONDITION_LABELS[paymentMethod]) || "Otros medios de pago electrónico";
+}

@@ -26,6 +26,7 @@ CREATE TABLE "invoices" (
     "receiver_iva_condition_id" INTEGER NOT NULL,
     "receiver_name" TEXT NOT NULL,
     "receiver_address" TEXT,
+    "sale_condition" TEXT,
     "total_ars" DECIMAL(14,2) NOT NULL,
     "net_ars" DECIMAL(14,2) NOT NULL,
     "iva_ars" DECIMAL(14,2) NOT NULL,

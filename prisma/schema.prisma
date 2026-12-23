@@ -1768,6 +1768,7 @@ model Invoice {
   receiverIvaConditionId Int           @map("receiver_iva_condition_id")
   receiverName           String        @map("receiver_name")
   receiverAddress        String?       @map("receiver_address")
+  saleCondition          String?       @map("sale_condition")
   totalArs               Decimal       @map("total_ars") @db.Decimal(14, 2)
   netArs                 Decimal       @map("net_ars") @db.Decimal(14, 2)
   ivaArs                 Decimal       @map("iva_ars") @db.Decimal(14, 2)

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 
 import { getArcaConfig, type ArcaConfig } from "./arca/config";
 import { ArcaRejectedError, getAuthorizedCbte, lastAuthorizedNumber, requestCae } from "./arca/wsfe";
-import { ALIC_IVA_21_ID, arcaDate, buildOrderLines, creditNoteTypeFor, resolveReceiver, splitIvaIncluded } from "./rules";
+import { ALIC_IVA_21_ID, arcaDate, buildOrderLines, creditNoteTypeFor, resolveReceiver, saleConditionFor, splitIvaIncluded } from "./rules";
 
 // Facturación automática de los pedidos de la web (Nico, 22/12/2026): una factura por pedido, apenas se paga con
 // Mercado Pago o se sube el comprobante de transferencia, sin esperar aprobación. Un pedido marcado como prueba no se
@@ -200,6 +200,7 @@ export function buildInvoiceDataForOrder(order: OrderForInvoice, config: ArcaCon
     receiverIvaConditionId: receiver.ivaConditionId,
     receiverName: (order.channel === "WHOLESALE" && order.customerBusinessName) || personName || "Consumidor final",
     receiverAddress: [address, order.locality, order.province].filter(Boolean).join(", ") || null,
+    saleCondition: saleConditionFor(order.paymentMethod),
     totalArs: amounts.total,
     netArs: amounts.net,
     ivaArs: amounts.iva,
@@ -273,6 +274,7 @@ export async function issueCreditNote(invoiceId: string, reason: string, created
       receiverIvaConditionId: invoice.receiverIvaConditionId,
       receiverName: invoice.receiverName,
       receiverAddress: invoice.receiverAddress,
+      saleCondition: invoice.saleCondition,
       totalArs: invoice.totalArs,
       netArs: invoice.netArs,
       ivaArs: invoice.ivaArs,

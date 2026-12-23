@@ -28,16 +28,17 @@ import {
 // receptor, renglones, totales (A con IVA discriminado, B con el IVA contenido de la Ley 27.743), CAE con
 // vencimiento y código QR. Si los renglones no entran en una hoja, sigue en otra con el mismo encabezado.
 
-// Datos del emisor. Inicio de actividades e ingresos brutos: completar con la constancia de inscripción de IKIFOODS.
+// Datos del emisor. Ingresos brutos: completar con la constancia de inscripción de IKIFOODS.
 const ISSUER = {
   name: "IKIFOODS SRL",
   brand: "IQ Kids",
   website: "iqkids.com.ar",
-  addressLine1: "Alejandro Korn 3160, Manuel Alberti (1664)",
-  addressLine2: "Pilar, Provincia de Buenos Aires",
+  // Domicilio comercial y fecha de inicio como figuran en las facturas que emite IKIFOODS en ARCA.
+  addressLine1: "Alejandro Korn 3160, Bº Azzurra Tortugas L1060",
+  addressLine2: "Manuel Alberti, Buenos Aires",
   ivaCondition: "IVA Responsable Inscripto",
   grossIncome: "" as string,
-  activityStart: "" as string,
+  activityStart: "01/07/2025",
 };
 
 const PAGE: [number, number] = [595.2756, 841.8898];
@@ -251,7 +252,7 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf, issuerCuit: strin
     const meta: Array<[string, string]> = [
       ["Fecha de emisión", formatArcaDate(invoice.cbteDate)],
       ["Punto de venta", String(invoice.pointOfSale).padStart(5, "0")],
-      ["Condición de venta", "Contado"],
+      ["Condición de venta", invoice.saleCondition || "Otros medios de pago electrónico"],
       ...(reference ? ([["Referencia", reference]] as Array<[string, string]>) : []),
     ];
     let metaY = top - 58;
