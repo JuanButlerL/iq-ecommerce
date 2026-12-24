@@ -21,10 +21,40 @@ function _condicionIvaApp_(texto) {
   const t = String(texto || '').toLowerCase();
   if (!t) return null;
   if (t.indexOf('inscripto') !== -1) return 'RESPONSABLE_INSCRIPTO';
+  if (t.indexOf('monotrib') !== -1 && t.indexOf('social') !== -1) return 'MONOTRIBUTO_SOCIAL';
   if (t.indexOf('monotrib') !== -1) return 'MONOTRIBUTO';
   if (t.indexOf('exento') !== -1) return 'EXENTO';
   if (t.indexOf('consumidor') !== -1) return 'CONSUMIDOR_FINAL';
   return null;
+}
+
+// Arma el pedido de factura de un movimiento OUT de la app (cliente + renglones). Lo usan el botón y la simulación.
+function _facturaCuerpoDesdeApp_(appSS, mv, movementId, actor) {
+  const accountId = String(_get(mv, ['IDCuenta', 'AccountID', 'Account']) || '').trim();
+  const acc = accountId ? _findByKeyFlexible(appSS.getSheetByName(APP_SHEETS.ACCOUNTS), accountId, ['ID', 'AccountID', 'IDCuenta']) : null;
+  const pick = (obj, keys) => (obj ? String(_get(obj, keys) || '').trim() : '');
+  const soloNumeros = (v) => String(v || '').replace(/\.0+$/, '').replace(/\D/g, '');
+  const cuit = soloNumeros(pick(acc, ['CUIT'])) || soloNumeros(pick(mv, ['dni_cuit']));
+  const dni = soloNumeros(pick(acc, ['DNI']));
+  // Con CUIT la web consulta el padrón de ARCA (inscripto, monotributo o exento): la condición de la app queda de respaldo.
+  const condicion = _condicionIvaApp_(pick(acc, ['Condicion_IVA']));
+  const lines = _getLinesFlexible(appSS.getSheetByName(APP_SHEETS.LINES), movementId);
+  if (!lines.length) return { error: 'NO_LINES' };
+  const materialsMap = _buildMaterialsMap_(appSS);
+  const plazo = Number(pick(acc, ['PlazoPago']) || 0);
+  const calle = [pick(mv, ['entrega_calle']), pick(mv, ['entrega_altura'])].filter(String).join(' ');
+  return {
+    action: 'issue', source: 'APPSHEET', externalRef: movementId,
+    receiver: {
+      name: pick(acc, ['RazonSocial', 'NombreFantasia']) || pick(mv, ['NombreCliente']) || 'Consumidor final',
+      taxId: cuit.length === 11 ? cuit : dni,
+      taxCondition: cuit.length === 11 ? condicion : null,
+      address: pick(acc, ['DomicionFiscal']) || [calle, pick(mv, ['entrega_localidad']), pick(mv, ['entrega_provincia'])].filter(String).join(', '),
+    },
+    paymentMethod: plazo > 0 ? 'DEFERRED' : null,
+    lines: _facturaLineas_(lines, materialsMap),
+    createdBy: actor,
+  };
 }
 
 function facturaDesdeApp_(payload) {
@@ -45,33 +75,8 @@ function facturaDesdeApp_(payload) {
       reason: String(payload.motivo || 'Anulación desde la app').slice(0, 300), createdBy: actor,
     };
   } else {
-    const accountId = String(_get(mv, ['IDCuenta', 'AccountID', 'Account']) || '').trim();
-    const acc = accountId ? _findByKeyFlexible(appSS.getSheetByName(APP_SHEETS.ACCOUNTS), accountId, ['ID', 'AccountID', 'IDCuenta']) : null;
-    const pick = (obj, keys) => (obj ? String(_get(obj, keys) || '').trim() : '');
-    const cuit = (pick(acc, ['CUIT']) || pick(mv, ['dni_cuit'])).replace(/\D/g, '');
-    const dni = pick(acc, ['DNI']).replace(/\D/g, '');
-    const condicion = _condicionIvaApp_(pick(acc, ['Condicion_IVA']));
-    // Con CUIT hace falta saber si es inscripto o monotributo (A) o consumidor final (B): no se adivina.
-    if (cuit.length === 11 && !condicion) {
-      return _json({ ok: false, error: 'Completá la condición frente al IVA del cliente en la app antes de facturar.' });
-    }
-    const lines = _getLinesFlexible(appSS.getSheetByName(APP_SHEETS.LINES), movementId);
-    if (!lines.length) return _json({ ok: false, error: 'NO_LINES' });
-    const materialsMap = _buildMaterialsMap_(appSS);
-    const plazo = Number(pick(acc, ['PlazoPago']) || 0);
-    const calle = [pick(mv, ['entrega_calle']), pick(mv, ['entrega_altura'])].filter(String).join(' ');
-    body = {
-      action: 'issue', source: 'APPSHEET', externalRef: movementId,
-      receiver: {
-        name: pick(acc, ['RazonSocial', 'NombreFantasia']) || pick(mv, ['NombreCliente']) || 'Consumidor final',
-        taxId: cuit.length === 11 ? cuit : dni,
-        taxCondition: cuit.length === 11 ? condicion : null,
-        address: pick(acc, ['DomicionFiscal']) || [calle, pick(mv, ['entrega_localidad']), pick(mv, ['entrega_provincia'])].filter(String).join(', '),
-      },
-      paymentMethod: plazo > 0 ? 'DEFERRED' : null,
-      lines: _facturaLineas_(lines, materialsMap),
-      createdBy: actor,
-    };
+    body = _facturaCuerpoDesdeApp_(appSS, mv, movementId, actor);
+    if (body.error) return _json({ ok: false, error: body.error });
   }
 
   body.key = key;
@@ -80,7 +85,10 @@ function facturaDesdeApp_(payload) {
   });
   let web = {};
   try { web = JSON.parse(res.getContentText()); } catch (err) { web = { ok: false, error: 'WEB_BAD_RESPONSE ' + res.getResponseCode() }; }
-  if (!web.ok) return _json({ ok: false, error: String(web.error || 'WEB_ERROR') });
+  if (!web.ok) {
+    const error = String(web.error || 'WEB_ERROR') + (web.retry ? ' Tocá Facturar de nuevo en unos minutos.' : '');
+    return _json({ ok: false, error: error });
+  }
   if (web.status !== 'AUTHORIZED') return _json({ ok: false, error: 'ARCA: ' + String(web.error || web.status) });
 
   const esNota = web.kind === 'CREDIT_NOTE';
@@ -198,4 +206,31 @@ function agregarColumnasFacturaApp() {
     }
   });
   Logger.log(headers.slice(-4).join(' | '));
+}
+
+// Simulación (no emite nada): arma la factura de las últimas ventas cargadas en la app y muestra en el registro qué saldría
+// (letra, receptor según el padrón de ARCA, total, renglones). Correr desde el editor.
+function TEST_simularFacturasApp() {
+  const key = PropertiesService.getScriptProperties().getProperty('WEB_INVOICE_KEY');
+  if (!key) throw new Error('Falta WEB_INVOICE_KEY');
+  const appSS = SpreadsheetApp.openById(IDS.APP_SS);
+  const sh = appSS.getSheetByName(APP_SHEETS.MOVEMENTS);
+  const values = sh.getDataRange().getValues();
+  const headers = values[0].map(String);
+  const col = (name) => headers.indexOf(name);
+  const ventas = [];
+  for (let r = values.length - 1; r >= 1 && ventas.length < 15; r--) {
+    if (String(values[r][col('Tipo')]).toUpperCase() === 'OUT' && String(values[r][col('Fuente')]) === 'Appsheets') ventas.push(String(values[r][col('ID')]));
+  }
+  ventas.forEach(function (movementId) {
+    const mv = _findByKeyFlexible(sh, movementId, ['ID', 'MovementID']);
+    const body = _facturaCuerpoDesdeApp_(appSS, mv, movementId, 'simulacion');
+    if (body.error) { Logger.log(movementId + ' => ' + body.error); return; }
+    body.action = 'preview';
+    body.key = key;
+    const res = UrlFetchApp.fetch(WEB_FACTURA.API_URL, { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
+    const p = JSON.parse(res.getContentText());
+    if (!p.ok) { Logger.log(movementId + ' (' + body.receiver.name + ') => NO: ' + p.error); return; }
+    Logger.log(movementId + ' => Factura ' + p.letter + ' a ' + p.receiverName + ' [' + p.docType + ' ' + p.docNumber + ', ' + p.ivaCondition + ', ' + p.conditionSource + '] total $' + p.total + ' (neto ' + p.net + ' + IVA ' + p.iva + ') | ' + p.lines.map(function (l) { return l.quantity + ' x ' + l.description + ' $' + l.unitPriceArs; }).join(' ; '));
+  });
 }

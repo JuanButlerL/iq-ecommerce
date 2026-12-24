@@ -4,7 +4,9 @@ import { prisma } from "@/lib/db/prisma";
 
 import { getActiveArcaConfig, type ArcaConfig } from "./arca/config";
 import { ArcaRejectedError, getAuthorizedCbte, lastAuthorizedNumber, requestCae } from "./arca/wsfe";
-import { ALIC_IVA_21_ID, arcaDate, buildOrderLines, creditNoteTypeFor, resolveReceiver, saleConditionFor, splitIvaIncluded } from "./rules";
+import { PadronUnavailableError } from "./arca/padron";
+import { ReceiverDataError, resolveInvoiceReceiver } from "./receiver";
+import { ALIC_IVA_21_ID, arcaDate, buildOrderLines, creditNoteTypeFor, saleConditionFor, splitIvaIncluded } from "./rules";
 
 // Facturación automática de los pedidos de la web (Nico, 22/12/2026): una factura por pedido, apenas se paga con
 // Mercado Pago o se sube el comprobante de transferencia, sin esperar aprobación. Un pedido marcado como prueba no se
@@ -47,6 +49,19 @@ async function withWsfeLock<T>(work: () => Promise<T>): Promise<T> {
   } finally {
     await prisma.$executeRaw`UPDATE arca_access_tickets SET expires_at = to_timestamp(0), updated_at = now() WHERE id = ${LOCK_ID} AND token = ${owner}`;
   }
+}
+
+// Crear la factura de una venta es "buscar si ya hay una y si no crearla": dos avisos casi juntos (el pago y el cron, el bot
+// de la app disparado dos veces) podrían crear dos. Este candado por venta en Postgres hace que el segundo espere y
+// encuentre la del primero.
+export async function withSaleLock<T>(key: string, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`invoice:${key}`}))`;
+      return work(tx);
+    },
+    { timeout: 30_000, maxWait: 30_000 },
+  );
 }
 
 function toNumber(value: Prisma.Decimal | number) {
@@ -93,6 +108,19 @@ export async function processInvoice(invoiceId: string): Promise<Invoice> {
       }
 
       const number = last + 1;
+      // Otro comprobante quedó a medias con un número que ARCA nunca autorizó (es mayor que el último): se le saca el
+      // número para que no trabe la fila y vuelve a intentar solo.
+      await prisma.invoice.updateMany({
+        where: {
+          id: { not: invoice.id },
+          environment: invoice.environment,
+          pointOfSale: invoice.pointOfSale,
+          cbteType: invoice.cbteType,
+          number: { gt: last },
+          status: InvoiceStatus.ISSUING,
+        },
+        data: { status: InvoiceStatus.ERROR, number: null, nextAttemptAt: new Date(), lastError: "ARCA no había autorizado su número; se reintenta." },
+      });
       const cbteDate = arcaDate(new Date());
       await prisma.invoice.update({
         where: { id: invoice.id },
@@ -180,12 +208,21 @@ export function shouldInvoiceOrder(
   return BILLABLE_STATUSES.has(order.orderStatus);
 }
 
-export function buildInvoiceDataForOrder(order: OrderForInvoice, config: ArcaConfig) {
-  // Minorista: consumidor final con el DNI del checkout. Mayorista: la condición y el CUIT que cargó el cliente.
-  const receiver = resolveReceiver(order.channel === "WHOLESALE" ? order.customerTaxCondition : null, order.customerTaxId);
-  const amounts = splitIvaIncluded(order.totalArs);
+export async function buildInvoiceDataForOrder(order: OrderForInvoice, config: ArcaConfig) {
+  // Minorista: consumidor final con el DNI del checkout. Mayorista: la condición y el CUIT del cliente, confirmados con el
+  // padrón de ARCA. Con CUIT siempre manda el padrón.
   const personName = `${order.customerFirstName} ${order.customerLastName}`.trim();
   const address = [order.addressLine, order.addressNumber].filter(Boolean).join(" ");
+  const wholesale = order.channel === "WHOLESALE";
+  const resolved = await resolveInvoiceReceiver(config, {
+    declaredCondition: wholesale ? order.customerTaxCondition : null,
+    taxId: order.customerTaxId,
+    name: (wholesale && order.customerBusinessName) || personName || "Consumidor final",
+    address: [address, order.locality, order.province].filter(Boolean).join(", ") || null,
+    requireConditionForCuit: false,
+  });
+  const receiver = resolved.receiver;
+  const amounts = splitIvaIncluded(order.totalArs);
   return {
     source: InvoiceSource.WEB_ORDER,
     orderId: order.id,
@@ -198,14 +235,22 @@ export function buildInvoiceDataForOrder(order: OrderForInvoice, config: ArcaCon
     docType: receiver.docType,
     docNumber: receiver.docNumber,
     receiverIvaConditionId: receiver.ivaConditionId,
-    receiverName: (order.channel === "WHOLESALE" && order.customerBusinessName) || personName || "Consumidor final",
-    receiverAddress: [address, order.locality, order.province].filter(Boolean).join(", ") || null,
+    receiverName: resolved.name || "Consumidor final",
+    receiverAddress: resolved.address,
     saleCondition: saleConditionFor(order.paymentMethod),
     totalArs: amounts.total,
     netArs: amounts.net,
     ivaArs: amounts.iva,
     lines: buildOrderLines(order),
   };
+}
+
+async function findOrderInvoice(client: Prisma.TransactionClient | typeof prisma, orderId: string, environment: string) {
+  return client.invoice.findFirst({
+    where: { orderId, kind: InvoiceKind.INVOICE, environment, status: { not: InvoiceStatus.SKIPPED } },
+    orderBy: { createdAt: "desc" },
+    include: { creditNotes: { where: { status: { not: InvoiceStatus.SKIPPED } }, select: { id: true } } },
+  });
 }
 
 // Crea (si corresponde y no existe) la factura del pedido y pide el CAE. No tira error: el pedido sigue igual si ARCA falla.
@@ -217,21 +262,51 @@ export async function ensureOrderInvoice(orderId: string, createdBy = "system", 
     const order = await prisma.order.findUnique({ where: { id: orderId }, select: orderForInvoiceSelect });
     if (!order || !shouldInvoiceOrder(order, config.invoicingSince)) return null;
 
-    let invoice = await prisma.invoice.findFirst({
-      where: { orderId, kind: InvoiceKind.INVOICE, environment: config.environment, status: { not: InvoiceStatus.SKIPPED } },
-      orderBy: { createdAt: "desc" },
-      include: { creditNotes: { where: { status: { not: InvoiceStatus.SKIPPED } }, select: { id: true } } },
-    });
-    // Ya facturado (y no anulado): no se vuelve a facturar.
-    if (invoice && invoice.creditNotes.length === 0) {
-      if (invoice.status === InvoiceStatus.PENDING) return processInvoice(invoice.id);
-      return invoice;
-    }
-    if (invoice && invoice.creditNotes.length > 0 && !allowReissue) return invoice;
+    const usable = (invoice: Awaited<ReturnType<typeof findOrderInvoice>>) =>
+      invoice && (invoice.creditNotes.length === 0 || !allowReissue) ? invoice : null;
 
-    invoice = await prisma.invoice.create({ data: { ...buildInvoiceDataForOrder(order, config), createdBy }, include: { creditNotes: true } });
-    return processInvoice(invoice.id);
+    // Ya facturado (y no anulado): no se vuelve a facturar.
+    const existing = usable(await findOrderInvoice(prisma, orderId, config.environment));
+    if (existing) return existing.status === InvoiceStatus.PENDING ? processInvoice(existing.id) : existing;
+
+    const data = await buildInvoiceDataForOrder(order, config);
+    const invoice = await withSaleLock(`order:${orderId}`, async (tx) => {
+      const again = usable(await findOrderInvoice(tx, orderId, config.environment));
+      if (again) return again;
+      return tx.invoice.create({ data: { ...data, createdBy } });
+    });
+    return invoice.status === InvoiceStatus.PENDING ? processInvoice(invoice.id) : invoice;
   } catch (error) {
+    if (error instanceof ReceiverDataError) {
+      // Dato del cliente que no se arregla solo (CUIT que no existe para una A): queda a la vista en el pedido y fuera del
+      // cron. Con "Facturar ahora" se vuelve a intentar después de corregirlo.
+      await prisma.invoice
+        .create({
+          data: {
+            source: InvoiceSource.WEB_ORDER,
+            orderId,
+            kind: InvoiceKind.INVOICE,
+            status: InvoiceStatus.SKIPPED,
+            environment: config.environment,
+            letter: "A",
+            cbteType: 1,
+            pointOfSale: config.pointOfSale,
+            docType: 99,
+            docNumber: "0",
+            receiverIvaConditionId: 5,
+            receiverName: "-",
+            totalArs: 0,
+            netArs: 0,
+            ivaArs: 0,
+            lines: [],
+            lastError: `No se facturó: ${error.message}`,
+            createdBy,
+          },
+        })
+        .catch(() => null);
+      return null;
+    }
+    if (error instanceof PadronUnavailableError) console.warn("[facturacion] padrón de ARCA sin respuesta", { orderId, error: error.message });
     console.error("[facturacion] no se pudo facturar el pedido", { orderId, error });
     return null;
   }
@@ -318,10 +393,16 @@ export async function processPendingInvoices(limit = 20) {
       createdAt: { gte: config.invoicingSince ?? new Date() },
       updatedAt: { gte: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000) },
       isTestOrder: false,
-      orderStatus: { in: ["PAID", "PROOF_UPLOADED", "PREPARING", "SHIPPED", "DELIVERED"] },
+      totalArs: { gt: 0 },
+      // Cuenta corriente factura recién al pasar a preparación.
+      OR: [
+        { paymentMethod: { not: "DEFERRED" }, orderStatus: { in: ["PAID", "PROOF_UPLOADED", "PREPARING", "SHIPPED", "DELIVERED"] } },
+        { paymentMethod: "DEFERRED", orderStatus: { in: ["PREPARING", "SHIPPED", "DELIVERED"] } },
+      ],
       invoices: { none: { kind: InvoiceKind.INVOICE, environment: config.environment } },
     },
     select: { id: true },
+    orderBy: { createdAt: "asc" },
     take: limit,
   });
   for (const { id } of missing) await ensureOrderInvoice(id, "cron");
@@ -346,4 +427,43 @@ export async function processPendingInvoices(limit = 20) {
     else failed += 1;
   }
   return { enabled: true, created: missing.length, processed: due.length, authorized, failed };
+}
+
+// Simulación para revisar antes de prender: arma la factura de los últimos pedidos pagos (con el padrón) sin crearla.
+export async function simulateRecentOrderInvoices(limit = 15) {
+  const config = await getActiveArcaConfig();
+  const orders = await prisma.order.findMany({
+    where: { isTestOrder: false, totalArs: { gt: 0 }, orderStatus: { in: ["PAID", "PROOF_UPLOADED", "PREPARING", "SHIPPED", "DELIVERED"] } },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: { ...orderForInvoiceSelect, publicOrderNumber: true },
+  });
+  const results = [];
+  for (const order of orders) {
+    try {
+      const data = await buildInvoiceDataForOrder(order, config);
+      results.push({
+        order: order.publicOrderNumber,
+        channel: order.channel,
+        status: order.orderStatus,
+        paymentMethod: order.paymentMethod,
+        declared: order.customerTaxCondition,
+        taxId: order.customerTaxId,
+        letter: data.letter,
+        docType: data.docType,
+        docNumber: data.docNumber,
+        ivaConditionId: data.receiverIvaConditionId,
+        receiverName: data.receiverName,
+        receiverAddress: data.receiverAddress,
+        saleCondition: data.saleCondition,
+        total: data.totalArs,
+        net: data.netArs,
+        iva: data.ivaArs,
+        lines: data.lines,
+      });
+    } catch (error) {
+      results.push({ order: order.publicOrderNumber, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return results;
 }

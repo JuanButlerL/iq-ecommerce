@@ -8,6 +8,8 @@ import { AppError } from "@/lib/errors/app-error";
 import { getActiveArcaConfig, INVOICING_SETTINGS_ID } from "./arca/config";
 import { feDummy, lastAuthorizedNumber } from "./arca/wsfe";
 import { getAccessTicket } from "./arca/wsaa";
+import { lookupPadron } from "./arca/padron";
+import { isValidCuitNumber, onlyDigits } from "./rules";
 
 // Alias con el que ARCA conoce al computador fiscal de la web (el mismo que usamos en homologación).
 const CERTIFICATE_ALIAS = "iqkidsweb";
@@ -144,4 +146,16 @@ export async function setInvoicingSwitch(on: boolean, by: string) {
     create: { id: INVOICING_SETTINGS_ID, enabled: on, since: on ? new Date() : null, updatedBy: by },
     update: on ? { enabled: true, since: new Date(), updatedBy: by } : { enabled: false, updatedBy: by },
   });
+}
+
+// Consulta de un CUIT en el padrón de ARCA desde Admin > Facturación (qué factura le sale y a nombre de quién).
+export async function lookupCuitInPadron(value: string) {
+  const cuit = onlyDigits(value);
+  if (!isValidCuitNumber(cuit)) throw new AppError("Ese CUIT no es válido.", 400, true);
+  const config = await getActiveArcaConfig();
+  if (!config.configured) throw new AppError("Falta el certificado de ARCA.", 400, true);
+  const person = await lookupPadron(config, cuit);
+  if (!person) return { found: false, cuit };
+  const letter = person.condition === "RESPONSABLE_INSCRIPTO" || person.condition.startsWith("MONOTRIBUTO") ? "A" : "B";
+  return { found: true, letter, ...person };
 }

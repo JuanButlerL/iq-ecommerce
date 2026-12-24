@@ -396,7 +396,7 @@ export async function renderInvoicePdf(invoice: InvoiceForPdf, issuerCuit: strin
     current.text(`IVA contenido: ${money(iva)}`, LEFT + 10, leftY - 13, 8.5, bold, INK, leftWidth - 20);
     leftY -= 46;
   }
-  if (invoice.receiverIvaConditionId === IVA_CONDITIONS.MONOTRIBUTO) {
+  if (invoice.receiverIvaConditionId === IVA_CONDITIONS.MONOTRIBUTO || invoice.receiverIvaConditionId === IVA_CONDITIONS.MONOTRIBUTO_SOCIAL) {
     const legend = wrap(MONOTRIBUTO_LEGEND, regular, 7.5, leftWidth - 20);
     const height = legend.length * 10 + 12;
     current.page.drawRectangle({ x: LEFT, y: leftY - height + 12, width: leftWidth, height, color: ZEBRA });

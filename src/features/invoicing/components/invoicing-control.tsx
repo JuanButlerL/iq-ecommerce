@@ -43,6 +43,7 @@ export function InvoicingControl(props: Props) {
   const [isPending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [certificate, setCertificate] = useState("");
+  const [cuit, setCuit] = useState("");
 
   const run = (body: Record<string, unknown>, done?: (data: Record<string, unknown>) => string) =>
     startTransition(async () => {
@@ -201,6 +202,32 @@ export function InvoicingControl(props: Props) {
             </p>
           ) : null}
         </Step>
+      </div>
+
+      <div className="space-y-3 rounded-[1.5rem] bg-background p-5 text-sm text-brand-ink/70">
+        <p className="font-bold text-brand-ink">Consultar un CUIT en ARCA</p>
+        <p>Muestra qué factura le sale a un cliente (A o B) según el padrón de ARCA, con su razón social y domicilio fiscal.</p>
+        <div className="flex flex-wrap gap-2">
+          <input
+            value={cuit}
+            onChange={(event) => setCuit(event.target.value)}
+            placeholder="30-71543538-8"
+            className="h-10 w-48 rounded-full border border-brand-ink/15 bg-white px-4 text-sm"
+          />
+          <Button
+            variant="secondary"
+            disabled={isPending || !hasCertificate || cuit.replace(/\D/g, "").length !== 11}
+            onClick={() =>
+              run({ action: "padron", cuit }, (data) =>
+                data.found
+                  ? `Factura ${String(data.letter)} · ${String(data.name)} · ${String(data.condition).replace(/_/g, " ").toLowerCase()} · ${String(data.address ?? "")}`
+                  : "Ese CUIT no existe en ARCA.",
+              )
+            }
+          >
+            Consultar
+          </Button>
+        </div>
       </div>
     </div>
   );

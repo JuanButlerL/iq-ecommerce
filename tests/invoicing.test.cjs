@@ -107,3 +107,80 @@ test('amount in words reads like a check', () => {
   assert.equal(words.amountInWords(1001000), 'Son pesos un millón mil con 00/100');
   assert.equal(words.amountInWords(2516.15), 'Son pesos dos mil quinientos dieciséis con 15/100');
 });
+
+// Padrón de ARCA (constancia de inscripción): condición frente al IVA del CUIT.
+const padron = load('src/features/invoicing/arca/padron.ts', { './wsaa': {}, './xml': xml });
+
+function personaXml(inner) {
+  return `<soap:Envelope><soap:Body><ns2:getPersona_v2Response><personaReturn>${inner}</personaReturn></ns2:getPersona_v2Response></soap:Body></soap:Envelope>`;
+}
+const generales = '<datosGenerales><estadoClave>ACTIVO</estadoClave><razonSocial>GREEN &amp; CO SRL</razonSocial><domicilioFiscal><direccion>AV SIEMPRE VIVA 123</direccion><localidad>CABA</localidad><descripcionProvincia>CIUDAD AUTONOMA BUENOS AIRES</descripcionProvincia></domicilioFiscal></datosGenerales>';
+
+test('padrón: IVA activo es responsable inscripto, con razón social y domicilio fiscal', () => {
+  const p = padron.parsePadronResponse('30715435388', personaXml(generales + '<datosRegimenGeneral><impuesto><descripcionImpuesto>GANANCIAS SOCIEDADES</descripcionImpuesto><idImpuesto>10</idImpuesto></impuesto><impuesto><descripcionImpuesto>IVA</descripcionImpuesto><estadoImpuesto>AC</estadoImpuesto><idImpuesto>30</idImpuesto></impuesto></datosRegimenGeneral>'));
+  assert.equal(p.condition, 'RESPONSABLE_INSCRIPTO');
+  assert.equal(p.name, 'GREEN & CO SRL');
+  assert.equal(p.address, 'AV SIEMPRE VIVA 123, CABA, CIUDAD AUTONOMA BUENOS AIRES');
+});
+
+test('padrón: monotributo, monotributo social, exento y sin IVA', () => {
+  const mono = padron.parsePadronResponse('20310612562', personaXml('<datosGenerales><apellido>PEREZ</apellido><nombre>JUAN</nombre></datosGenerales><datosMonotributo><categoriaMonotributo><descripcionCategoria>D LOCACIONES DE SERVICIO</descripcionCategoria><idCategoria>4</idCategoria></categoriaMonotributo><impuesto><descripcionImpuesto>MONOTRIBUTO</descripcionImpuesto><idImpuesto>20</idImpuesto></impuesto></datosMonotributo>'));
+  assert.equal(mono.condition, 'MONOTRIBUTO');
+  assert.equal(mono.name, 'PEREZ JUAN');
+  const social = padron.parsePadronResponse('27323013573', personaXml('<datosGenerales><apellido>R</apellido></datosGenerales><datosMonotributo><categoriaMonotributo><descripcionCategoria>A MONOTRIBUTO SOCIAL</descripcionCategoria></categoriaMonotributo><impuesto><descripcionImpuesto>MONOTRIBUTO</descripcionImpuesto><idImpuesto>20</idImpuesto></impuesto></datosMonotributo>'));
+  assert.equal(social.condition, 'MONOTRIBUTO_SOCIAL');
+  const exento = padron.parsePadronResponse('30000000007', personaXml(generales + '<datosRegimenGeneral><impuesto><idImpuesto>32</idImpuesto></impuesto></datosRegimenGeneral>'));
+  assert.equal(exento.condition, 'EXENTO');
+  const cf = padron.parsePadronResponse('20111111112', personaXml('<datosGenerales><apellido>X</apellido></datosGenerales><datosRegimenGeneral><impuesto><idImpuesto>11</idImpuesto></impuesto></datosRegimenGeneral>'));
+  assert.equal(cf.condition, 'CONSUMIDOR_FINAL');
+});
+
+test('padrón: CUIT inexistente es null y una falla de ARCA es error para reintentar', () => {
+  assert.equal(padron.parsePadronResponse('20111111112', '<soap:Fault><faultstring>No existe persona con ese Id</faultstring></soap:Fault>'), null);
+  assert.throws(() => padron.parsePadronResponse('20111111112', '<soap:Fault><faultstring>Computador no autorizado a acceder al servicio</faultstring></soap:Fault>'), padron.PadronUnavailableError);
+});
+
+test('monotributo social gets factura A with condition 13', () => {
+  const r = rules.resolveReceiver('MONOTRIBUTO_SOCIAL', '27323013573');
+  assert.equal(r.letter, 'A');
+  assert.equal(r.ivaConditionId, 13);
+});
+
+function loadReceiver(lookup) {
+  return load('src/features/invoicing/receiver.ts', {
+    './arca/padron': { lookupPadron: lookup, PadronUnavailableError: padron.PadronUnavailableError },
+    './rules': rules,
+  });
+}
+const base = { declaredCondition: null, name: 'Cliente', address: 'Dir', requireConditionForCuit: true };
+
+test('receptor: con CUIT manda el padrón aunque la app diga otra cosa', async () => {
+  const receiver = loadReceiver(async () => ({ condition: 'RESPONSABLE_INSCRIPTO', name: 'SAUCES SA', address: 'X 1', active: true, warnings: [] }));
+  const out = await receiver.resolveInvoiceReceiver({}, { ...base, declaredCondition: 'CONSUMIDOR_FINAL', taxId: '33719044579' });
+  assert.equal(out.receiver.letter, 'A');
+  assert.equal(out.receiver.ivaConditionId, 1);
+  assert.equal(out.name, 'SAUCES SA');
+  assert.equal(out.conditionSource, 'padron');
+});
+
+test('receptor: padrón caído usa la condición cargada; sin condición, la app reintenta y la web va a consumidor final', async () => {
+  const down = loadReceiver(async () => { throw new padron.PadronUnavailableError('caído'); });
+  const declared = await down.resolveInvoiceReceiver({}, { ...base, declaredCondition: 'MONOTRIBUTO', taxId: '20310612562' });
+  assert.equal(declared.receiver.letter, 'A');
+  await assert.rejects(down.resolveInvoiceReceiver({}, { ...base, taxId: '20310612562' }), padron.PadronUnavailableError);
+  const web = await down.resolveInvoiceReceiver({}, { ...base, taxId: '20310612562', requireConditionForCuit: false });
+  assert.equal(web.receiver.letter, 'B');
+  assert.equal(web.receiver.ivaConditionId, 5);
+});
+
+test('receptor: CUIT inexistente no recibe A; DNI no consulta el padrón', async () => {
+  const none = loadReceiver(async () => null);
+  await assert.rejects(none.resolveInvoiceReceiver({}, { ...base, declaredCondition: 'RESPONSABLE_INSCRIPTO', taxId: '20310612562' }), none.ReceiverDataError);
+  const b = await none.resolveInvoiceReceiver({}, { ...base, taxId: '20310612562' });
+  assert.equal(b.receiver.docType, 99);
+  let called = false;
+  const dni = loadReceiver(async () => { called = true; return null; });
+  const out = await dni.resolveInvoiceReceiver({}, { ...base, taxId: '30.123.456' });
+  assert.equal(out.receiver.docType, 96);
+  assert.equal(called, false);
+});
