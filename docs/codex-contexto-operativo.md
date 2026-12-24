@@ -239,6 +239,14 @@ Si se va a hacer `git pull`:
 
 ## Historial de ajustes relevantes
 
+### 2026-12-24 - Deploy en producción: ajustes visuales de la Home minorista (`5336f88`, ya en main)
+
+- Deployado el 24/12 ~16:30 ART (Caso A, solo frontend, sin migraciones) desde `feature/home-ajustes-mobile` (PR #59, fast-forward de main `8cd97aa` → `5336f88`). Commit anterior en `/opt/iqkids/backups/pre-home-ajustes-20261224.commit`; imagen de respaldo `web-app:rollback-8cd97aa`.
+- Cambia: set único de íconos en "Ingredientes que reconocés" (`src/components/ui/claim-icon.tsx`), checks del banner con ícono propio y en mobile como tarjetas en una fila, botón "Empezá con la caja mix" de 52 px en mobile (texto secundario debajo; desktop igual), testimonios en mobile que avanzan solos cada 4 s y se frenan al tocarlos.
+- Disco: el primer build falló por "no space left on device" (5,9 GB libres; el sitio siguió en `8cd97aa`). Con OK de Juan se borraron `rollback-b36ec0e` y `rollback-5ac7e38`, imágenes colgantes y toda la caché de build (`docker builder prune -a`): quedaron 14 GB y el build entró. Un build necesita entre 6 y 8 GB libres; conviene agrandar el disco del Droplet.
+- Chequeos: `/`, `/mayoristas` y `/admin/login` dan 200; logs sin errores; revisado a 375 px y 1280 px. Falta probar en un celular real el deslizamiento con el dedo de los testimonios.
+- Rollback: `git checkout --detach 8cd97aa`, retag de `web-app:rollback-8cd97aa` a `latest` (o build) y `up -d app`.
+
 ### 2026-12-24 - Deploy en producción: facturación ARCA (apagada hasta prenderla en Admin > Facturación) (`45db100`, ya en main)
 
 - Deployado el 24/12 ~09:10 ART desde `feature/facturacion-arca` (`45db100`, arriba de `cf4fd01`). Migración aditiva `202612222300_arca_invoices` (invoices, arca_access_tickets, invoicing_settings, orders.is_test_order). Dump previo: `/opt/iqkids/backups/db-pre-facturacion-20261224-1201.dump`; imagen de respaldo `web-app:rollback-cf4fd01`; commit anterior en `pre-facturacion-20261224-1201.commit`.
