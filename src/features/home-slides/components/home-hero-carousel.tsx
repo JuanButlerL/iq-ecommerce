@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ClaimIcon, getClaimIconName } from "@/components/ui/claim-icon";
 import { BannerFrame, type SlideButton } from "@/features/home-slides/components/banner-slide";
 import { cn } from "@/lib/utils/cn";
 
@@ -34,6 +35,14 @@ type HomeHeroCarouselProps = {
   initialIndex?: number;
   autoPlay?: boolean;
 };
+
+// "Empezá con la caja mix → 3 sabores, 12 barritas": en mobile el botón lleva solo la acción
+// y el detalle va debajo, para que no ocupe dos renglones.
+function splitCtaLabel(label: string) {
+  const [action, ...rest] = label.split(/\s*→\s*|\s+[-–—]\s+/);
+  const detail = rest.join(" · ").trim();
+  return action.trim() && detail ? { action: action.trim(), detail } : null;
+}
 
 const SWIPE_THRESHOLD_PX = 50;
 const defaultImageClassName = "absolute inset-0 h-full w-full object-cover object-[72%_center] sm:object-[76%_center]";
@@ -194,6 +203,7 @@ export function HomeHeroSlideView({ slide, index, total, isActive, footnote }: H
 
   const TitleTag = index === 0 ? "h1" : "h2";
   const hasButton = Boolean(slide.ctaLabel && slide.ctaUrl);
+  const ctaParts = slide.ctaLabel ? splitCtaLabel(slide.ctaLabel) : null;
   const hasText = Boolean(slide.title || slide.eyebrow || slide.subtitle || slide.badges.length > 0 || hasButton);
   const showOverlay = hasText && slide.imageOverlay !== false;
   // A link without button text makes the whole slide clickable (typical for promo banners).
@@ -271,23 +281,37 @@ export function HomeHeroSlideView({ slide, index, total, isActive, footnote }: H
                   </p>
                 ) : null}
                 {slide.badges.length > 0 ? (
-                  <div className="relative mt-8 flex flex-wrap gap-3 text-sm font-bold text-brand-ink">
+                  <div className="relative mt-7 flex flex-wrap gap-2 font-bold text-brand-ink sm:mt-8 sm:gap-3">
                     {slide.badges.map((badge) => (
-                      <span key={badge} className="rounded-full bg-white px-4 py-2 shadow-card">
-                        ✓ {badge}
+                      <span
+                        key={badge}
+                        className="flex min-w-[5.75rem] flex-1 flex-col items-center gap-1.5 rounded-2xl bg-white px-1.5 py-3 text-center text-xs leading-tight shadow-card sm:min-w-0 sm:flex-none sm:flex-row sm:gap-2.5 sm:rounded-full sm:py-2 sm:pl-3 sm:pr-5 sm:text-left sm:text-base"
+                      >
+                        <ClaimIcon name={getClaimIconName(badge)} className="h-7 w-7 shrink-0" />
+                        {badge}
                       </span>
                     ))}
                   </div>
                 ) : null}
                 {hasButton || footnote ? (
-                  <div className="relative mt-10 flex flex-col items-start gap-4">
+                  <div className="relative mt-7 flex flex-col items-start gap-3 sm:mt-10 sm:gap-4">
                     {hasButton && slide.ctaUrl ? (
                       <Link
                         href={slide.ctaUrl}
-                        className="inline-flex w-full max-w-[420px] items-center justify-center rounded-full bg-brand-pink px-8 py-5 text-center text-lg font-extrabold text-white shadow-soft transition hover:bg-[#ea737d] sm:w-auto sm:max-w-none sm:px-10"
+                        className="inline-flex max-w-full items-center justify-center rounded-full bg-brand-pink px-7 py-3.5 text-center text-base font-extrabold text-white shadow-soft transition hover:bg-[#ea737d] sm:px-10 sm:py-5 sm:text-lg"
                       >
-                        {slide.ctaLabel}
+                        {ctaParts ? (
+                          <>
+                            <span className="sm:hidden">{ctaParts.action} →</span>
+                            <span className="hidden sm:inline">{slide.ctaLabel}</span>
+                          </>
+                        ) : (
+                          slide.ctaLabel
+                        )}
                       </Link>
+                    ) : null}
+                    {hasButton && ctaParts ? (
+                      <p className="pl-1 text-sm font-bold text-brand-ink/75 sm:hidden">{ctaParts.detail}</p>
                     ) : null}
                     {footnote ? <p className="text-sm font-bold text-brand-ink/70">{footnote}</p> : null}
                   </div>

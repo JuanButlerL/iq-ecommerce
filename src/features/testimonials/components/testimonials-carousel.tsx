@@ -1,6 +1,7 @@
 "use client";
 
 import { Quote, Star } from "lucide-react";
+import { useEffect, useRef } from "react";
 
 type TestimonialItem = {
   id: string;
@@ -8,6 +9,10 @@ type TestimonialItem = {
   roleLabel: string | null;
   quote: string;
 };
+
+const AUTO_ADVANCE_MS = 4000;
+// Después de tocar la lista se espera un rato antes de volver a moverla sola.
+const RESUME_AFTER_TOUCH_MS = 8000;
 
 type TestimonialsCarouselProps = {
   testimonials: TestimonialItem[];
@@ -25,14 +30,72 @@ function getCardWidthClass(count: number) {
   return "w-[88%] sm:w-[72%] lg:w-[calc(50%-0.75rem)] xl:w-[calc(33.333%-1rem)]";
 }
 
+// Mobile: avanza de a una tarjeta mientras la lista está a la vista. El deslizamiento sigue siendo el nativo.
+function useAutoAdvance(itemCount: number) {
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || itemCount < 2) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let visible = false;
+    let touching = false;
+    let pausedUntil = 0;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+    }, { threshold: 0.5 });
+    observer.observe(list);
+
+    const hold = () => {
+      touching = true;
+    };
+    const release = () => {
+      touching = false;
+      pausedUntil = Date.now() + RESUME_AFTER_TOUCH_MS;
+    };
+    const postpone = () => {
+      pausedUntil = Date.now() + RESUME_AFTER_TOUCH_MS;
+    };
+
+    list.addEventListener("touchstart", hold, { passive: true });
+    list.addEventListener("touchend", release, { passive: true });
+    list.addEventListener("touchcancel", release, { passive: true });
+    list.addEventListener("wheel", postpone, { passive: true });
+
+    const timer = window.setInterval(() => {
+      if (!visible || touching || reducedMotion.matches || Date.now() < pausedUntil) return;
+
+      const [first, second] = Array.from(list.children) as HTMLElement[];
+      const step = second.offsetLeft - first.offsetLeft;
+      const atEnd = list.scrollLeft + list.clientWidth >= list.scrollWidth - 4;
+      const nextIndex = Math.round(list.scrollLeft / step) + 1;
+      list.scrollTo({ left: atEnd ? 0 : nextIndex * step, behavior: "smooth" });
+    }, AUTO_ADVANCE_MS);
+
+    return () => {
+      window.clearInterval(timer);
+      observer.disconnect();
+      list.removeEventListener("touchstart", hold);
+      list.removeEventListener("touchend", release);
+      list.removeEventListener("touchcancel", release);
+      list.removeEventListener("wheel", postpone);
+    };
+  }, [itemCount]);
+
+  return listRef;
+}
+
 export function TestimonialsCarousel({ testimonials }: TestimonialsCarouselProps) {
+  const mobileListRef = useAutoAdvance(testimonials.length);
   const shouldAutoscroll = testimonials.length > 3;
   const cardWidthClass = getCardWidthClass(testimonials.length);
   const marqueeTestimonials = shouldAutoscroll ? [...testimonials, ...testimonials] : testimonials;
 
   return (
     <div className="mt-10">
-      <div className="mt-6 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-5 pr-4 lg:hidden">
+      <div ref={mobileListRef} className="mt-6 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-5 pr-4 lg:hidden">
         {testimonials.map((testimonial) => (
           <TestimonialCard key={testimonial.id} testimonial={testimonial} className={cardWidthClass} />
         ))}

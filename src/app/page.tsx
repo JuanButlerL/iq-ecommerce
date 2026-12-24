@@ -13,6 +13,7 @@ import { HomeHeroCarousel, type HomeHeroSlide } from "@/features/home-slides/com
 import { ORIGINAL_HERO_IMAGE, ORIGINAL_HERO_IMAGE_CLASS, withHeroImageFraming } from "@/features/home-slides/lib/hero-slides";
 import { getActiveHomeSlides } from "@/features/home-slides/queries";
 import { getStoreSettingsForClient } from "@/features/settings/queries";
+import { ClaimIcon, type ClaimIconName } from "@/components/ui/claim-icon";
 import { TestimonialsCarousel } from "@/features/testimonials/components/testimonials-carousel";
 import { NUTRITIONISTS_PATH } from "@/features/nutritionists/data";
 import { getActiveTestimonials } from "@/features/testimonials/queries";
@@ -72,39 +73,11 @@ const whyKidsLikeIt = [
   },
 ];
 
-const ingredientPoints = [
-  {
-    title: "Ingredientes reales",
-    body: "4 a 6 ingredientes. Lo que ves es lo que hay.",
-    icon: "/redesign/ingredient-real.svg",
-    iconAlt: "Ingredientes reales",
-    iconClass: "h-9 w-9 sm:h-10 sm:w-10",
-    iconSurface: "border-[#B9DCC2] bg-[#EAF7EE]",
-  },
-  {
-    title: "Sin azúcar agregada",
-    body: "Sin endulzantes escondidos en el listado.",
-    icon: "/redesign/ingredient-no-sugar-20260615.png",
-    iconAlt: "Sin azucar agregada",
-    iconClass: "h-9 w-9 sm:h-10 sm:w-10",
-    iconSurface: "border-[#F2B8BD] bg-[#FFF0F1]",
-  },
-  {
-    title: "Sin TACC",
-    body: "Apta para celiacos. Sin contaminacion cruzada.",
-    icon: "/redesign/ingredient-gluten-free.svg",
-    iconAlt: "Sin TACC",
-    iconClass: "h-10 w-10 sm:h-11 sm:w-11",
-    iconSurface: "border-[#B9DDEB] bg-[#EAF8FE]",
-  },
-  {
-    title: "Sin sellos",
-    body: "Sin conservantes, colorantes ni artificiales.",
-    icon: "/redesign/ingredient-no-warnings.svg",
-    iconAlt: "Sin sellos",
-    iconClass: "h-10 w-10 sm:h-11 sm:w-11",
-    iconSurface: "border-[#D5D7DC] bg-[#F1F2F4]",
-  },
+const ingredientPoints: { title: string; icon: ClaimIconName; iconSurface: string }[] = [
+  { title: "Ingredientes reales", icon: "real", iconSurface: "bg-[#FFF6DC]" },
+  { title: "Sin azúcar agregada", icon: "no-sugar", iconSurface: "bg-[#FFF0F1]" },
+  { title: "Sin TACC", icon: "gluten-free", iconSurface: "bg-[#EAF8FE]" },
+  { title: "Sin sellos", icon: "no-warnings", iconSurface: "bg-[#EAF7EE]" },
 ];
 
 const whyKidsLikeItImages = [
@@ -554,15 +527,9 @@ export default async function HomePage() {
                   <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-brand-pink/0 blur-2xl transition-colors duration-300 group-hover:bg-brand-pink/10" />
                   <div className="flex h-full flex-col items-center justify-center gap-3 text-center xl:flex-row xl:justify-start xl:gap-4 xl:text-left">
                     <div
-                      className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-[1.1rem] border shadow-[0_12px_24px_rgba(44,34,65,0.08)] transition-transform duration-300 group-hover:scale-105 sm:h-16 sm:w-16 xl:h-[4.15rem] xl:w-[4.15rem] ${item.iconSurface}`}
+                      className={`flex h-[4.5rem] w-[4.5rem] shrink-0 items-center justify-center rounded-full transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105 sm:h-20 sm:w-20 ${item.iconSurface}`}
                     >
-                      <img
-                        src={item.icon}
-                        alt={item.iconAlt}
-                        width={42}
-                        height={42}
-                        className={`${item.iconClass} object-contain`}
-                      />
+                      <ClaimIcon name={item.icon} className="h-11 w-11 sm:h-12 sm:w-12" />
                     </div>
                     <h3 className="max-w-[9.5rem] font-display text-[1.15rem] leading-[1.04] text-brand-ink sm:max-w-[11rem] sm:text-[1.35rem] xl:max-w-[10.5rem] xl:text-[1.42rem]">
                       {item.title}
