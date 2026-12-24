@@ -147,3 +147,55 @@ function _facturaDocExiste_(sheet, movementId, notes) {
   }
   return false;
 }
+
+// Los botones de la app escriben "factura" o "nota-credito" en movements.FacturaPedido; el bot llama a doPost
+// (que para accion factura/nota-credito llama a facturaDesdeAppConEstado_). Acá se deja el resultado en
+// movements.FacturaEstado (se ve en el detalle de la venta) y se limpia FacturaPedido.
+const FACTURA_APP_COLS = { PEDIDO: 'FacturaPedido', ESTADO: 'FacturaEstado' };
+
+function facturaDesdeAppConEstado_(payload) {
+  let out;
+  try {
+    out = facturaDesdeApp_(payload);
+  } catch (err) {
+    out = _json({ ok: false, error: 'EXCEPTION', detail: String((err && err.message) || err) });
+  }
+  let data = {};
+  try { data = JSON.parse(out.getContent()); } catch (err) { data = { ok: false, error: 'RESPUESTA_INVALIDA' }; }
+  const cuando = Utilities.formatDate(new Date(), TZ, 'dd/MM HH:mm');
+  const estado = data.ok
+    ? (data.status === 'CREDIT_NOTE' ? 'Nota de crédito ' : 'Facturada ') + (data.numero || '') + ' (' + cuando + ')'
+    : 'No se pudo: ' + (data.error || 'error') + (data.detail ? ' ' + data.detail : '') + ' (' + cuando + ')';
+  try { _facturaMarcarMovimiento_(String(payload.movementId || '').trim(), estado); } catch (err) { /* el resultado igual vuelve al bot */ }
+  return out;
+}
+
+function _facturaMarcarMovimiento_(movementId, estado) {
+  const sh = SpreadsheetApp.openById(IDS.APP_SS).getSheetByName(APP_SHEETS.MOVEMENTS);
+  const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  const iId = headers.indexOf('ID');
+  const iPedido = headers.indexOf(FACTURA_APP_COLS.PEDIDO);
+  const iEstado = headers.indexOf(FACTURA_APP_COLS.ESTADO);
+  if (iId < 0 || iEstado < 0) return;
+  const ids = sh.getRange(2, iId + 1, Math.max(sh.getLastRow() - 1, 1), 1).getValues();
+  for (let r = 0; r < ids.length; r++) {
+    if (String(ids[r][0]).trim() === movementId) {
+      sh.getRange(r + 2, iEstado + 1).setValue(estado);
+      if (iPedido >= 0) sh.getRange(r + 2, iPedido + 1).setValue('');
+      return;
+    }
+  }
+}
+
+// Una sola vez: agrega las columnas FacturaPedido y FacturaEstado al final de la hoja movements si faltan.
+function agregarColumnasFacturaApp() {
+  const sh = SpreadsheetApp.openById(IDS.APP_SS).getSheetByName(APP_SHEETS.MOVEMENTS);
+  const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  [FACTURA_APP_COLS.PEDIDO, FACTURA_APP_COLS.ESTADO].forEach(function (col) {
+    if (headers.indexOf(col) === -1) {
+      sh.getRange(1, sh.getLastColumn() + 1).setValue(col);
+      headers.push(col);
+    }
+  });
+  Logger.log(headers.slice(-4).join(' | '));
+}
