@@ -142,6 +142,32 @@ function descargarPdfFacturaML_(url) {
   return resp.getBlob();
 }
 
+// Pedido de factura de una venta (filas pagas del mismo movimiento): comprador, renglones y total.
+function armarPedidoFacturaML_(datos, idx, filas, idMovement, accion) {
+  const primera = datos[filas[0]];
+  const filasPagas = filas.filter(function (f) { return String(datos[f][idx['Estado']]) === 'paid'; });
+  const comprador = datosFiscalesCompradorML_(idPedidoML_(datos[filasPagas[0]][idx['ID Pedido']]));
+  if (!comprador.name) comprador.name = String(primera[idx['Cliente']] || '');
+  if (!comprador.address) {
+    comprador.address = [
+      [primera[idx['Calle']], primera[idx['Altura']]].filter(String).join(' '),
+      primera[idx['Localidad']], primera[idx['Provincia']]
+    ].filter(String).join(', ');
+  }
+  const lineas = filasPagas.map(function (f) {
+    return {
+      description: String(datos[f][idx['Producto(s)']] || 'Barritas IQ Kids'),
+      quantity: Number(datos[f][idx['Cantidad']]) || 1,
+      unitPriceArs: Number(datos[f][idx['Precio Unitario']]) || 0
+    };
+  });
+  const total = filasPagas.reduce(function (s, f) { return s + (Number(datos[f][idx['Total']]) || 0); }, 0);
+  return {
+    action: accion, source: 'MERCADO_LIBRE', externalRef: idMovement, receiver: comprador,
+    paymentMethod: 'MERCADO_PAGO', lines: lineas, totalArs: total, createdBy: 'ml-script'
+  };
+}
+
 function facturarVentasML() {
   const config = configFacturacionML_();
   if (!config) return;
@@ -201,32 +227,11 @@ function facturarVentasML() {
       }
 
       procesadas++;
-      const filasPagas = filas.filter(function (f) { return String(datos[f][idx['Estado']]) === 'paid'; });
-      const comprador = datosFiscalesCompradorML_(idPedidoML_(datos[filasPagas[0]][idx['ID Pedido']]));
-      if (!comprador.name) comprador.name = String(primera[idx['Cliente']] || '');
-      if (!comprador.address) {
-        comprador.address = [
-          [primera[idx['Calle']], primera[idx['Altura']]].filter(String).join(' '),
-          primera[idx['Localidad']], primera[idx['Provincia']]
-        ].filter(String).join(', ');
-      }
-      const lineas = filasPagas.map(function (f) {
-        return {
-          description: String(datos[f][idx['Producto(s)']] || 'Barritas IQ Kids'),
-          quantity: Number(datos[f][idx['Cantidad']]) || 1,
-          unitPriceArs: Number(datos[f][idx['Precio Unitario']]) || 0
-        };
-      });
-      const total = filasPagas.reduce(function (s, f) { return s + (Number(datos[f][idx['Total']]) || 0); }, 0);
-
-      const factura = llamarApiFacturasML_(config, {
-        action: 'issue', source: 'MERCADO_LIBRE', externalRef: idMovement, receiver: comprador,
-        paymentMethod: 'MERCADO_PAGO', lines: lineas, totalArs: total, createdBy: 'ml-script'
-      });
+      const factura = llamarApiFacturasML_(config, armarPedidoFacturaML_(datos, idx, filas, idMovement, 'issue'));
       if (!factura.ok || factura.status !== 'AUTHORIZED') {
         const motivo = factura.error || factura.status;
         // Caídas de ARCA: la web reintenta sola y acá se vuelve a preguntar en la próxima corrida.
-        const reintentar = factura.ok && factura.status !== 'ERROR' ? ' (reintentar)' : '';
+        const reintentar = factura.retry || (factura.ok && factura.status !== 'ERROR') ? ' (reintentar)' : '';
         filas.forEach(function (f) { hoja.getRange(f + 1, colEstado + 1).setValue('Error: ' + motivo + reintentar); });
         return;
       }
@@ -258,4 +263,30 @@ function TEST_datosFiscalesML() {
     try { crudo = JSON.stringify(mlApiGetConHeaders_('/orders/' + id + '/billing_info', { 'x-version': '2' })).substring(0, 700); } catch (e) { crudo = String(e); }
     Logger.log(id + ' => ' + JSON.stringify(datosFiscalesCompradorML_(id)) + '\n   crudo: ' + crudo);
   }
+}
+
+// Simulación (no emite nada): arma la factura de las últimas ventas pagas y muestra en el registro qué saldría.
+function TEST_simularFacturasML() {
+  const key = PropertiesService.getScriptProperties().getProperty('WEB_INVOICE_KEY');
+  if (!key) throw new Error('Falta WEB_INVOICE_KEY');
+  const config = { key: key, baseUrl: (PropertiesService.getScriptProperties().getProperty('WEB_BASE_URL') || 'https://iqkids.com.ar').replace(/\/$/, '') };
+  const hoja = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  const datos = hoja.getDataRange().getValues();
+  const idx = {};
+  datos[0].forEach(function (h, i) { idx[String(h)] = i; });
+  const ventas = {};
+  const orden = [];
+  for (let f = datos.length - 1; f >= 1 && orden.length < 15; f--) {
+    const idMovement = String(datos[f][idx['ID Movement ERP']] || '');
+    if (!idMovement || String(datos[f][idx['Estado']]) !== 'paid') continue;
+    if (!ventas[idMovement]) { ventas[idMovement] = []; orden.push(idMovement); }
+    ventas[idMovement].push(f);
+  }
+  orden.forEach(function (idMovement) {
+    const cuerpo = armarPedidoFacturaML_(datos, idx, ventas[idMovement], idMovement, 'preview');
+    const p = llamarApiFacturasML_(config, cuerpo);
+    const venta = datos[ventas[idMovement][0]][idx[COL_NUMERO_VENTA_ML]];
+    if (!p.ok) { Logger.log(idMovement + ' venta ' + venta + ' => NO: ' + p.error); return; }
+    Logger.log(idMovement + ' venta ' + venta + ' => Factura ' + p.letter + ' a ' + p.receiverName + ' [' + p.docType + ' ' + p.docNumber + ', ' + p.ivaCondition + ', ' + p.conditionSource + '] total $' + p.total + ' | ' + p.lines.map(function (l) { return l.quantity + ' x ' + l.description + ' $' + l.unitPriceArs; }).join(' ; '));
+  });
 }

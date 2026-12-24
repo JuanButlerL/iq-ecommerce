@@ -28,6 +28,7 @@ export const IVA_CONDITIONS = {
   EXENTO: 4,
   CONSUMIDOR_FINAL: 5,
   MONOTRIBUTO: 6,
+  MONOTRIBUTO_SOCIAL: 13,
 } as const;
 
 export const IVA_CONDITION_LABELS: Record<number, string> = {
@@ -45,7 +46,14 @@ export const MONOTRIBUTO_LEGEND =
   "El crédito fiscal discriminado en el presente comprobante, sólo podrá ser computado a efectos del Régimen de Sostenimiento e Inclusión Fiscal para Pequeños Contribuyentes de la Ley Nº 27.618";
 
 export type InvoiceLetter = "A" | "B";
-export type TaxConditionInput = "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTO" | "EXENTO" | "CONSUMIDOR_FINAL" | null | undefined;
+export type TaxConditionInput =
+  | "RESPONSABLE_INSCRIPTO"
+  | "MONOTRIBUTO"
+  | "MONOTRIBUTO_SOCIAL"
+  | "EXENTO"
+  | "CONSUMIDOR_FINAL"
+  | null
+  | undefined;
 
 export type ResolvedReceiver = {
   letter: InvoiceLetter;
@@ -79,7 +87,7 @@ export function resolveDocument(taxId: string | null | undefined) {
 // Qué factura le corresponde a un comprador según su condición frente al IVA. Sin condición = consumidor final.
 export function resolveReceiver(taxCondition: TaxConditionInput, taxId: string | null | undefined): ResolvedReceiver {
   const document = resolveDocument(taxId);
-  const needsA = taxCondition === "RESPONSABLE_INSCRIPTO" || taxCondition === "MONOTRIBUTO";
+  const needsA = taxCondition === "RESPONSABLE_INSCRIPTO" || taxCondition === "MONOTRIBUTO" || taxCondition === "MONOTRIBUTO_SOCIAL";
 
   if (needsA) {
     if (document.docType !== DOC_TYPES.CUIT) {
@@ -89,7 +97,12 @@ export function resolveReceiver(taxCondition: TaxConditionInput, taxId: string |
       letter: "A",
       cbteType: CBTE_TYPES.FACTURA_A,
       ...document,
-      ivaConditionId: taxCondition === "RESPONSABLE_INSCRIPTO" ? IVA_CONDITIONS.RESPONSABLE_INSCRIPTO : IVA_CONDITIONS.MONOTRIBUTO,
+      ivaConditionId:
+        taxCondition === "RESPONSABLE_INSCRIPTO"
+          ? IVA_CONDITIONS.RESPONSABLE_INSCRIPTO
+          : taxCondition === "MONOTRIBUTO_SOCIAL"
+            ? IVA_CONDITIONS.MONOTRIBUTO_SOCIAL
+            : IVA_CONDITIONS.MONOTRIBUTO,
     };
   }
 

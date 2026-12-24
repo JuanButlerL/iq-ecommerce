@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { createCertificateRequest, saveCertificate, setInvoicingSwitch, testArcaConnection } from "@/features/invoicing/admin-settings";
+import { createCertificateRequest, lookupCuitInPadron, saveCertificate, setInvoicingSwitch, testArcaConnection } from "@/features/invoicing/admin-settings";
+import { simulateRecentOrderInvoices } from "@/features/invoicing/invoice-service";
 import { assertAdminSection } from "@/lib/auth/admin";
 import { env } from "@/lib/env";
 import { routeError, routeOk } from "@/lib/http/route";
@@ -11,6 +12,8 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save-certificate"), certificate: z.string().min(100).max(20000) }),
   z.object({ action: z.literal("test") }),
   z.object({ action: z.literal("switch"), on: z.boolean() }),
+  z.object({ action: z.literal("padron"), cuit: z.string().trim().min(11).max(13) }),
+  z.object({ action: z.literal("simulate-orders"), limit: z.number().int().min(1).max(50).optional() }),
 ]);
 
 // Acciones de Admin > Facturación: pedido de certificado, certificado de ARCA, prueba de conexión e interruptor.
@@ -28,6 +31,8 @@ export async function POST(request: Request) {
       return routeOk({ success: true });
     }
     if (body.action === "test") return routeOk(await testArcaConnection(by));
+    if (body.action === "padron") return routeOk(await lookupCuitInPadron(body.cuit));
+    if (body.action === "simulate-orders") return routeOk({ results: await simulateRecentOrderInvoices(body.limit ?? 15) });
     await setInvoicingSwitch(body.on, by);
     return routeOk({ success: true });
   } catch (error) {
