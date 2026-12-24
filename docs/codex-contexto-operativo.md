@@ -239,6 +239,14 @@ Si se va a hacer `git pull`:
 
 ## Historial de ajustes relevantes
 
+### 2026-12-24 - Deploy en producción: facturación ARCA (apagada hasta prenderla en Admin > Facturación) (`45db100`, ya en main)
+
+- Deployado el 24/12 ~09:10 ART desde `feature/facturacion-arca` (`45db100`, arriba de `cf4fd01`). Migración aditiva `202612222300_arca_invoices` (invoices, arca_access_tickets, invoicing_settings, orders.is_test_order). Dump previo: `/opt/iqkids/backups/db-pre-facturacion-20261224-1201.dump`; imagen de respaldo `web-app:rollback-cf4fd01`; commit anterior en `pre-facturacion-20261224-1201.commit`.
+- `.env.production`: se agregaron `ARCA_ENVIRONMENT=produccion`, `ARCA_CUIT=30718938305`, `ARCA_POINT_OF_SALE=5` (copia previa `.env.production.bak-20261224-pre-arca`). Falta el certificado de producción (clave en el servidor + certificado de ARCA).
+- Build: `npm run build` se quedaba sin memoria (heap de Node ~1 GB en el Droplet de 2 GB). Al `Dockerfile` del servidor (no versionado) se le agregó `ENV NODE_OPTIONS=--max-old-space-size=1800` antes de `RUN npm run build` (copia `Dockerfile.bak-20261224`). Si vuelve a fallar por memoria: agregar un swap temporal de 2 GB y sacarlo antes de exportar la imagen (el disco queda justo).
+- Clave de `/api/facturas/externa` para los Apps Script: HMAC de `ADMIN_SESSION_SECRET`, guardada en la compu de Juan en `C:\dev\WebIQKids\backups\web-invoice-key.txt`.
+- Desde el host, `curl` a `servicios1.afip.gov.ar` falla con "dh key too small"; desde el contenedor (Node) responde 200, que es lo que usa la web.
+
 ### 2026-12-19 - Deploy en producción: escalera de pasos de /mayoristas-v2 como la pensó Nico, sin franja negra (`1065a33`, ya en main)
 
 - Deployado el 19/12 a las ~10:50 ART desde `feat/mayoristas-v2-pasos` (`357bb53` + `1065a33`, arriba de `e21e274`). Solo cambian `src/app/mayoristas-v2/page.tsx` y `step-ladder.tsx`. Sin migraciones. Commit anterior (`ef6a2bc`) en `/opt/iqkids/backups/pre-mayoristas-v2-pasos-20261219-1344.commit`.
