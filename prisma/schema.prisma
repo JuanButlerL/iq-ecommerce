@@ -414,32 +414,32 @@ model Testimonial {
 }
 
 model HomeSlide {
-  id             String    @id @default(uuid()) @db.Uuid
+  id             String       @id @default(uuid()) @db.Uuid
   eyebrow        String?
   title          String
-  mobileTitle    String?   @map("mobile_title")
+  mobileTitle    String?      @map("mobile_title")
   subtitle       String?
-  badges         String[]  @default([])
-  ctaLabel       String?   @map("cta_label")
-  ctaUrl         String?   @map("cta_url")
-  imageUrl       String    @map("image_url")
-  mobileImageUrl String?   @map("mobile_image_url")
-  imageAlt       String?   @map("image_alt")
+  badges         String[]     @default([])
+  ctaLabel       String?      @map("cta_label")
+  ctaUrl         String?      @map("cta_url")
+  imageUrl       String       @map("image_url")
+  mobileImageUrl String?      @map("mobile_image_url")
+  imageAlt       String?      @map("image_alt")
   // Soft wash over the photo behind the text; some artworks look better without it.
-  imageOverlay   Boolean   @default(true) @map("image_overlay")
+  imageOverlay   Boolean      @default(true) @map("image_overlay")
   // Banner: la imagen se muestra completa (el diseño ya trae los textos) y el botón va encima.
-  fitImage       Boolean   @default(false) @map("fit_image")
+  fitImage       Boolean      @default(false) @map("fit_image")
   // Botón del banner: texto, link, colores, forma, posición y tamaño (escritorio y celular).
-  overlayButton  Json?     @map("overlay_button")
-  active         Boolean   @default(true)
+  overlayButton  Json?        @map("overlay_button")
+  active         Boolean      @default(true)
   // Optional publishing window; the home only shows the slide between these moments.
-  startsAt       DateTime? @map("starts_at")
-  endsAt         DateTime? @map("ends_at")
-  sortOrder      Int       @default(0) @map("sort_order")
+  startsAt       DateTime?    @map("starts_at")
+  endsAt         DateTime?    @map("ends_at")
+  sortOrder      Int          @default(0) @map("sort_order")
   // Home de la tienda (RETAIL) o carrusel de la portada de /mayoristas (WHOLESALE). Mismo admin para los dos.
   channel        SalesChannel @default(RETAIL)
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
 
   @@index([active, sortOrder], map: "home_slides_active_sort_idx")
   @@index([channel, active, sortOrder], map: "home_slides_channel_active_sort_idx")
@@ -530,53 +530,53 @@ model WholesaleCustomer {
 // o una caja que arma el cliente. Siempre se compone de productos de la tienda (los displays base),
 // y así viaja a la planilla y a la app de operaciones.
 model WholesaleProduct {
-  id              String                      @id @default(uuid()) @db.Uuid
-  name            String
-  description     String                      @default("")
+  id                String                      @id @default(uuid()) @db.Uuid
+  name              String
+  description       String                      @default("")
   // Textos de la tarjeta y la ficha. Vacío = el texto automático (ver wholesaleProductTexts en bundles.ts).
-  label           String                      @default("")
-  subtitle        String                      @default("")
-  priceNote       String                      @default("") @map("price_note")
-  buttonLabel     String                      @default("") @map("button_label")
-  linkLabel       String                      @default("") @map("link_label")
-  imageUrl        String                      @default("") @map("image_url")
-  imageAlt        String                      @default("") @map("image_alt")
-  priceArs        Int                         @map("price_ars")
-  unitsPerDisplay Int                         @default(12) @map("units_per_display")
-  active          Boolean                     @default(true)
-  soldOut         Boolean                     @default(false) @map("sold_out")
+  label             String                      @default("")
+  subtitle          String                      @default("")
+  priceNote         String                      @default("") @map("price_note")
+  buttonLabel       String                      @default("") @map("button_label")
+  linkLabel         String                      @default("") @map("link_label")
+  imageUrl          String                      @default("") @map("image_url")
+  imageAlt          String                      @default("") @map("image_alt")
+  priceArs          Int                         @map("price_ars")
+  unitsPerDisplay   Int                         @default(12) @map("units_per_display")
+  active            Boolean                     @default(true)
+  soldOut           Boolean                     @default(false) @map("sold_out")
   // La etiqueta "Más elegido" de /mayoristas: la lleva uno solo (o ninguno), se elige en el admin.
-  highlighted     Boolean                     @default(false)
-  sortOrder       Int                         @default(0) @map("sort_order")
+  highlighted       Boolean                     @default(false)
+  sortOrder         Int                         @default(0) @map("sort_order")
   // FIXED: composición fija (components con cantidad). CUSTOM: el cliente elige los sabores (components) hasta llenar boxDisplays.
-  kind            WholesaleProductKind        @default(FIXED)
-  boxDisplays     Int                         @default(10) @map("box_displays")
+  kind              WholesaleProductKind        @default(FIXED)
+  boxDisplays       Int                         @default(10) @map("box_displays")
   // Paquete de una unidad del producto mayorista. Vacío = se calcula con los displays que trae.
-  weightGrams     Int?                        @map("weight_grams")
-  lengthCm        Int?                        @map("length_cm")
-  widthCm         Int?                        @map("width_cm")
-  heightCm        Int?                        @map("height_cm")
+  weightGrams       Int?                        @map("weight_grams")
+  lengthCm          Int?                        @map("length_cm")
+  widthCm           Int?                        @map("width_cm")
+  heightCm          Int?                        @map("height_cm")
   // Producto de la tienda principal: foto y colores de la tarjeta. Se completa solo con el primero de la composición.
-  productId       String?                     @map("product_id") @db.Uuid
+  productId         String?                     @map("product_id") @db.Uuid
   // Versión nueva de la web mayorista (/mayoristas-v2). v2Only: no se muestra en /mayoristas (sí se puede comprar).
-  v2Only          Boolean                     @default(false) @map("v2_only")
+  v2Only            Boolean                     @default(false) @map("v2_only")
   // Escalera "Optimizá tu compra": número de paso (vacío = no es un paso), nombre corto ("Probá") y título.
-  stepNumber      Int?                        @map("step_number")
-  stepName        String                      @default("") @map("step_name")
-  stepHeadline    String                      @default("") @map("step_headline")
+  stepNumber        Int?                        @map("step_number")
+  stepName          String                      @default("") @map("step_name")
+  stepHeadline      String                      @default("") @map("step_headline")
   // Solo para la primera compra del comercio (una vez por CUIT, mail o teléfono) y sin mezclar con otros productos.
-  firstPurchaseOnly Boolean                   @default(false) @map("first_purchase_only")
+  firstPurchaseOnly Boolean                     @default(false) @map("first_purchase_only")
   // Descuento de envío según cuántas unidades de este producto lleva el pedido: [{ fromUnits, discountPercentage }].
-  shippingTiers   Json                        @default("[]") @map("shipping_tiers")
+  shippingTiers     Json                        @default("[]") @map("shipping_tiers")
   // Fotos y videos extra de la publicación (versión nueva): [{ type: "image" | "video", url }]. La foto principal sigue en image_url.
-  media           Json                        @default("[]")
+  media             Json                        @default("[]")
   // "cover": la foto llena el recuadro de la tarjeta (recorta bordes). "contain": entra entera.
-  imageFit        String                      @default("contain") @map("image_fit")
-  createdAt       DateTime                    @default(now()) @map("created_at")
-  updatedAt       DateTime                    @updatedAt @map("updated_at")
-  product         Product?                    @relation(fields: [productId], references: [id], onDelete: SetNull)
-  components      WholesaleProductComponent[]
-  orderItems      OrderItem[]
+  imageFit          String                      @default("contain") @map("image_fit")
+  createdAt         DateTime                    @default(now()) @map("created_at")
+  updatedAt         DateTime                    @updatedAt @map("updated_at")
+  product           Product?                    @relation(fields: [productId], references: [id], onDelete: SetNull)
+  components        WholesaleProductComponent[]
+  orderItems        OrderItem[]
 
   @@index([active, sortOrder], map: "wholesale_products_active_sort_idx")
   @@map("wholesale_products")
@@ -1046,14 +1046,14 @@ model Order {
   extraDiscountArs                Int                    @default(0) @map("extra_discount_ars")
   deliveryAddressChanged          Boolean                @default(false) @map("delivery_address_changed")
   // Mayoristas: datos del mail de confirmación, que sale recién con el pago o el comprobante.
-  wholesaleEmailPayload       Json?     @map("wholesale_email_payload")
-  customerConfirmationSentAt  DateTime? @map("customer_confirmation_sent_at")
+  wholesaleEmailPayload           Json?                  @map("wholesale_email_payload")
+  customerConfirmationSentAt      DateTime?              @map("customer_confirmation_sent_at")
   // Versión nueva (/mayoristas-v2): modo de entrega (domicilio o expreso), DNI de quien recibe, expreso y destino final.
-  wholesaleDelivery           Json?     @map("wholesale_delivery")
+  wholesaleDelivery               Json?                  @map("wholesale_delivery")
   // Remito automático (entrega en sucursal o expreso): punto de venta y número consecutivo, asignados al pagarse.
-  remitoPointOfSale           Int?      @map("remito_point_of_sale")
-  remitoNumber                Int?      @map("remito_number")
-  remitoIssuedAt              DateTime? @map("remito_issued_at")
+  remitoPointOfSale               Int?                   @map("remito_point_of_sale")
+  remitoNumber                    Int?                   @map("remito_number")
+  remitoIssuedAt                  DateTime?              @map("remito_issued_at")
   wholesaleCustomer               WholesaleCustomer?     @relation(fields: [wholesaleCustomerId], references: [id], onDelete: SetNull)
   referralCredit                  ReferralCredit?
   referralCreditUses              ReferralCreditUse[]
@@ -1073,6 +1073,7 @@ model Order {
   isTestOrder                     Boolean                @default(false) @map("is_test_order")
   invoices                        Invoice[]
 
+  @@unique([remitoPointOfSale, remitoNumber], map: "orders_remito_point_of_sale_remito_number_key")
   @@index([couponId], map: "orders_coupon_idx")
   @@index([createdAt], map: "orders_created_at_idx")
   @@index([orderStatus, paymentStatus], map: "orders_status_idx")
@@ -1082,7 +1083,6 @@ model Order {
   @@index([syncStatus], map: "orders_sync_status_idx")
   @@index([channel, createdAt], map: "orders_channel_created_idx")
   @@index([wholesaleCustomerId], map: "orders_wholesale_customer_idx")
-  @@unique([remitoPointOfSale, remitoNumber], map: "orders_remito_point_of_sale_remito_number_key")
   @@map("orders")
 }
 
@@ -1794,12 +1794,31 @@ model Invoice {
 }
 
 // Ticket de acceso de ARCA (WSAA): dura 12 horas y ARCA no da otro mientras siga vigente, así que se guarda.
+// Interruptor de la facturación automática (Admin > Facturación). Una sola fila, id "default".
+model InvoicingSettings {
+  id              String    @id @default("default")
+  enabled         Boolean   @default(false)
+  since           DateTime? @map("since")
+  // Certificado del computador fiscal generado desde el admin. La clave privada nace en el servidor y no se muestra
+  // nunca; si el .env trae ARCA_CERTIFICATE/ARCA_PRIVATE_KEY, esos mandan.
+  privateKeyPem   String?   @map("private_key_pem")
+  csrPem          String?   @map("csr_pem")
+  certificatePem  String?   @map("certificate_pem")
+  lastTestAt      DateTime? @map("last_test_at")
+  lastTestOk      Boolean?  @map("last_test_ok")
+  lastTestMessage String?   @map("last_test_message")
+  updatedBy       String?   @map("updated_by")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@map("invoicing_settings")
+}
+
 model ArcaAccessTicket {
-  id          String   @id
-  token       String
-  sign        String
-  expiresAt   DateTime @map("expires_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id        String   @id
+  token     String
+  sign      String
+  expiresAt DateTime @map("expires_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("arca_access_tickets")
 }

@@ -3,14 +3,14 @@ import { InvoiceKind, InvoiceStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { formatArs } from "@/lib/utils/currency";
 
-import { getArcaConfig } from "./arca/config";
+import { getActiveArcaConfig } from "./arca/config";
 import type { OrderInvoiceRow } from "./components/order-invoice-panel";
 import { invoicePdfUrl } from "./pdf";
 import { cbteTypeLabel, formatCbteNumber } from "./rules";
 
 // Datos del panel de facturación del detalle del pedido.
 export async function getOrderInvoicePanelData(orderId: string) {
-  const config = getArcaConfig();
+  const config = await getActiveArcaConfig();
   const invoices = await prisma.invoice.findMany({
     where: { orderId },
     orderBy: { createdAt: "asc" },

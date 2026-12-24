@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { handleExternalInvoiceRequest, isValidInvoiceApiKey } from "@/features/invoicing/external";
+import { getExternalInvoicingStatus, handleExternalInvoiceRequest, isValidInvoiceApiKey } from "@/features/invoicing/external";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,4 +20,13 @@ export async function POST(request: Request) {
   }
   const result = await handleExternalInvoiceRequest(body);
   return NextResponse.json(result, { status: result.ok ? 200 : 400 });
+}
+
+// Los scripts preguntan si la facturación está prendida y desde cuándo, así se prende todo junto desde Admin > Facturación.
+export async function GET(request: Request) {
+  const key = request.headers.get("x-invoice-key") ?? new URL(request.url).searchParams.get("key");
+  if (!isValidInvoiceApiKey(key)) {
+    return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 });
+  }
+  return NextResponse.json(await getExternalInvoicingStatus());
 }

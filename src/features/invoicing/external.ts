@@ -4,7 +4,7 @@ import { z } from "zod";
 import { remitoToken, isValidRemitoToken } from "@/features/wholesale/remito";
 import { prisma } from "@/lib/db/prisma";
 
-import { getArcaConfig } from "./arca/config";
+import { getActiveArcaConfig, getArcaConfig } from "./arca/config";
 import { issueCreditNote, processInvoice } from "./invoice-service";
 import { invoicePdfUrl } from "./pdf";
 import { formatCbteNumber, resolveReceiver, saleConditionFor, SALE_CONDITION_LABELS, splitIvaIncluded, type InvoiceLine } from "./rules";
@@ -89,9 +89,15 @@ async function findInvoice(source: InvoiceSource, externalRef: string, kind: Inv
   });
 }
 
+// Lo consultan los scripts antes de facturar: si está apagada no hacen nada, y "since" es desde cuándo facturar.
+export async function getExternalInvoicingStatus() {
+  const config = await getActiveArcaConfig();
+  return { ok: true as const, enabled: config.enabled, since: config.invoicingSince?.toISOString() ?? null, environment: config.environment };
+}
+
 export async function handleExternalInvoiceRequest(payload: unknown) {
-  const config = getArcaConfig();
-  if (!config.enabled) return { ok: false as const, error: "La facturación automática está apagada." };
+  const config = await getActiveArcaConfig();
+  if (!config.enabled) return { ok: false as const, error: "La facturación automática todavía no está prendida (Admin > Facturación)." };
   const parsed = requestSchema.safeParse(payload);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];

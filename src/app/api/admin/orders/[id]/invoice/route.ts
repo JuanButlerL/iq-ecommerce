@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { ensureOrderInvoice, issueCreditNote, retryInvoice, setOrderTestFlag } from "@/features/invoicing/invoice-service";
-import { getArcaConfig } from "@/features/invoicing/arca/config";
+import { getActiveArcaConfig } from "@/features/invoicing/arca/config";
 import { assertAdminSection } from "@/lib/auth/admin";
 import { prisma } from "@/lib/db/prisma";
 import { env } from "@/lib/env";
@@ -33,7 +33,7 @@ export async function POST(request: Request, { params }: Params) {
       await setOrderTestFlag(id, body.isTest);
       return routeOk({ success: true });
     }
-    if (!getArcaConfig().enabled) throw new AppError("La facturación automática está apagada en el servidor.", 409);
+    if (!(await getActiveArcaConfig()).enabled) throw new AppError("La facturación automática está apagada (Admin > Facturación).", 409);
 
     if (body.action === "issue") {
       const invoice = await ensureOrderInvoice(id, by, true);

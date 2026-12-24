@@ -10,6 +10,7 @@ const navigation = [
   { group: "Ventas", section: "dashboard", href: "/admin", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" />, prefetch: false },
   { group: "Ventas", section: "orders", href: "/admin/pedidos", label: "Pedidos", icon: <ShoppingBag className="h-4 w-4" />, prefetch: false },
   { group: "Ventas", section: "orders", href: "/admin/comprobantes", label: "Comprobantes", icon: <FileCheck2 className="h-4 w-4" />, prefetch: false },
+  { group: "Ventas", section: "orders", href: "/admin/facturacion", label: "Facturación", icon: <Receipt className="h-4 w-4" />, prefetch: false },
   { group: "Ventas", section: "orders", href: "/admin/etiquetas", label: "Etiquetas y envíos", icon: <PackageCheck className="h-4 w-4" />, prefetch: false },
   { group: "Minorista", section: "products", href: "/admin/productos", label: "Productos", icon: <Package className="h-4 w-4" />, matchPrefix: true },
   { group: "Minorista", section: "discounts", href: "/admin/descuentos", label: "Descuentos", icon: <Tag className="h-4 w-4" /> },

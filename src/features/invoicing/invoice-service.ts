@@ -2,7 +2,7 @@ import { InvoiceKind, InvoiceSource, InvoiceStatus, Prisma, type Invoice } from 
 
 import { prisma } from "@/lib/db/prisma";
 
-import { getArcaConfig, type ArcaConfig } from "./arca/config";
+import { getActiveArcaConfig, type ArcaConfig } from "./arca/config";
 import { ArcaRejectedError, getAuthorizedCbte, lastAuthorizedNumber, requestCae } from "./arca/wsfe";
 import { ALIC_IVA_21_ID, arcaDate, buildOrderLines, creditNoteTypeFor, resolveReceiver, saleConditionFor, splitIvaIncluded } from "./rules";
 
@@ -16,8 +16,8 @@ const MAX_AUTOMATIC_ATTEMPTS = 8;
 const LOCK_ID = "lock:wsfe";
 const LOCK_LEASE_MS = 2 * 60 * 1000;
 
-export function isInvoicingEnabled() {
-  return getArcaConfig().enabled;
+export async function isInvoicingEnabled() {
+  return (await getActiveArcaConfig()).enabled;
 }
 
 function retryDelayMs(attempts: number) {
@@ -59,7 +59,7 @@ function arcaDateToDate(value: string) {
 
 // Pide el CAE de un comprobante pendiente. Devuelve la factura actualizada.
 export async function processInvoice(invoiceId: string): Promise<Invoice> {
-  const config = getArcaConfig();
+  const config = await getActiveArcaConfig();
   return withWsfeLock(async () => {
     const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { creditedInvoice: true } });
     if (invoice.status === InvoiceStatus.AUTHORIZED || invoice.status === InvoiceStatus.SKIPPED) return invoice;
@@ -211,7 +211,7 @@ export function buildInvoiceDataForOrder(order: OrderForInvoice, config: ArcaCon
 // Crea (si corresponde y no existe) la factura del pedido y pide el CAE. No tira error: el pedido sigue igual si ARCA falla.
 // Con allowReissue (botón "Facturar ahora" del admin) se puede volver a facturar un pedido cuya factura se anuló.
 export async function ensureOrderInvoice(orderId: string, createdBy = "system", allowReissue = false) {
-  const config = getArcaConfig();
+  const config = await getActiveArcaConfig();
   if (!config.enabled) return null;
   try {
     const order = await prisma.order.findUnique({ where: { id: orderId }, select: orderForInvoiceSelect });
@@ -239,13 +239,12 @@ export async function ensureOrderInvoice(orderId: string, createdBy = "system", 
 
 // Para llamar sin esperar (después de responderle al cliente).
 export function queueOrderInvoice(orderId: string, createdBy = "system") {
-  if (!isInvoicingEnabled()) return;
   void ensureOrderInvoice(orderId, createdBy);
 }
 
 // Anula una factura con una nota de crédito por el total.
 export async function issueCreditNote(invoiceId: string, reason: string, createdBy: string) {
-  const config = getArcaConfig();
+  const config = await getActiveArcaConfig();
   const invoice = await prisma.invoice.findUniqueOrThrow({
     where: { id: invoiceId },
     include: { creditNotes: { where: { status: { not: InvoiceStatus.SKIPPED } } } },
@@ -310,7 +309,7 @@ export async function retryInvoice(invoiceId: string) {
 
 // Corre en el cron: pedidos facturables sin factura (por ejemplo si ARCA estaba caído) y reintentos pendientes.
 export async function processPendingInvoices(limit = 20) {
-  const config = getArcaConfig();
+  const config = await getActiveArcaConfig();
   if (!config.enabled) return { enabled: false };
 
   // Pedidos facturables que quedaron sin factura (por ejemplo, si el servidor se reinició justo después del pago).

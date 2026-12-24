@@ -69,15 +69,14 @@ const envSchema = z.object({
   WHATSAPP_AUTOREPLY_ACCESS_TOKEN: z.string().optional().or(z.literal("")),
   DEV_ADMIN_BYPASS: z.enum(["true", "false"]).default("false"),
   // Facturación electrónica ARCA (WSFEv1). Apagada por defecto: con "false" no se emite ninguna factura.
-  ARCA_INVOICING_ENABLED: z.enum(["true", "false"]).default("false"),
+  // Llave de emergencia: "false" apaga la facturación aunque esté prendida en el admin.
+  ARCA_INVOICING_ENABLED: z.enum(["true", "false"]).optional(),
   ARCA_ENVIRONMENT: z.enum(["homologacion", "produccion"]).default("homologacion"),
   ARCA_CUIT: z.string().regex(/^\d{11}$/).default("30718938305"),
   ARCA_POINT_OF_SALE: z.coerce.number().int().min(1).max(99998).default(5),
   // Certificado y clave del computador fiscal en PEM (se aceptan los saltos de línea como \n).
   ARCA_CERTIFICATE: z.string().optional().or(z.literal("")),
   ARCA_PRIVATE_KEY: z.string().optional().or(z.literal("")),
-  // Sólo se facturan pedidos creados desde esta fecha (ISO, ej. 2026-12-26T06:00:00-03:00): los viejos ya se facturaron a mano.
-  ARCA_INVOICING_SINCE: z.string().optional().or(z.literal("")),
 });
 
 const parsedEnv = envSchema.parse({
@@ -152,7 +151,6 @@ const parsedEnv = envSchema.parse({
   ARCA_POINT_OF_SALE: process.env.ARCA_POINT_OF_SALE || undefined,
   ARCA_CERTIFICATE: process.env.ARCA_CERTIFICATE,
   ARCA_PRIVATE_KEY: process.env.ARCA_PRIVATE_KEY,
-  ARCA_INVOICING_SINCE: process.env.ARCA_INVOICING_SINCE,
 });
 
 function isRealSupabaseUrl(value?: string) {

@@ -66,7 +66,7 @@ export function OrderInvoicePanel({ orderId, enabled, environmentLabel, isTestOr
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-bold uppercase tracking-[0.16em] text-brand-ink/50">Facturación</p>
         <span className="rounded-full bg-background px-3 py-1 text-xs font-bold text-brand-ink/60">
-          {enabled ? environmentLabel : "Apagada en el servidor"}
+          {enabled ? environmentLabel : "Apagada (Admin > Facturación)"}
         </span>
       </div>
 

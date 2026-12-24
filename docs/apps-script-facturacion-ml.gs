@@ -5,10 +5,9 @@
 // (un movimiento del ERP = una venta, con todos los pedidos del pack), guarda el PDF en movements_docs
 // como "Factura" y lo sube a la venta en Mercado Libre. Si la venta se cancela después, pide la nota de crédito.
 //
-// No hace nada hasta que estén cargadas las propiedades del script:
-//   WEB_INVOICE_KEY       clave de la API de facturas de la web
-//   FACTURACION_ML_DESDE  fecha ISO desde la que se factura (ej. 2026-12-26T06:00:00-03:00); lo anterior lo hizo Nico a mano
-// Opcional: WEB_BASE_URL (por defecto https://iqkids.com.ar)
+// Se prende y se apaga desde la web (Admin > Facturación): en cada corrida le pregunta a la web si está prendida y
+// desde cuándo factura. Sólo necesita la propiedad del script WEB_INVOICE_KEY (clave de la API de facturas).
+// Opcional: WEB_BASE_URL (por defecto https://iqkids.com.ar).
 
 const FACT_ML_COL_NUMERO = 'Factura';
 const FACT_ML_COL_URL = 'Factura URL';
@@ -18,15 +17,24 @@ const FACT_ML_MAX_POR_CORRIDA = 15;
 function configFacturacionML_() {
   const props = PropertiesService.getScriptProperties();
   const key = props.getProperty('WEB_INVOICE_KEY');
-  const desde = props.getProperty('FACTURACION_ML_DESDE');
-  if (!key || !desde) return null;
-  const fecha = new Date(desde);
+  if (!key) return null;
+  const baseUrl = (props.getProperty('WEB_BASE_URL') || 'https://iqkids.com.ar').replace(/\/$/, '');
+  let estado = null;
+  try {
+    const resp = UrlFetchApp.fetch(baseUrl + '/api/facturas/externa', {
+      method: 'get',
+      headers: { 'x-invoice-key': key },
+      muteHttpExceptions: true
+    });
+    if (resp.getResponseCode() !== 200) return null;
+    estado = JSON.parse(resp.getContentText());
+  } catch (e) {
+    return null;
+  }
+  if (!estado || !estado.enabled || !estado.since) return null;
+  const fecha = new Date(estado.since);
   if (isNaN(fecha.getTime())) return null;
-  return {
-    key: key,
-    desde: fecha,
-    baseUrl: (props.getProperty('WEB_BASE_URL') || 'https://iqkids.com.ar').replace(/\/$/, '')
-  };
+  return { key: key, desde: fecha, baseUrl: baseUrl };
 }
 
 function llamarApiFacturasML_(config, cuerpo) {

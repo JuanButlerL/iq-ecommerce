@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/db/prisma";
 import { env } from "@/lib/env";
 
 // Servidores de ARCA. Homologación es el ambiente de prueba: sus comprobantes no tienen validez fiscal.
@@ -17,14 +18,11 @@ function normalizePem(value: string | undefined) {
   return String(value ?? "").replace(/\\n/g, "\n").trim();
 }
 
+// Datos fijos del servidor (ambiente, CUIT, punto de venta, certificado). Si la facturación está prendida lo dice
+// getActiveArcaConfig, que además lee el interruptor del admin.
 export function getArcaConfig() {
   const environment = env.ARCA_ENVIRONMENT;
-  const since = env.ARCA_INVOICING_SINCE ? new Date(env.ARCA_INVOICING_SINCE) : null;
-  const invoicingSince = since && !Number.isNaN(since.getTime()) ? since : null;
   return {
-    // Sin fecha de inicio válida no se factura nada, para no facturar de nuevo pedidos viejos.
-    enabled: env.ARCA_INVOICING_ENABLED === "true" && invoicingSince !== null,
-    invoicingSince,
     environment,
     isProduction: environment === "produccion",
     cuit: env.ARCA_CUIT,
@@ -36,6 +34,33 @@ export function getArcaConfig() {
 }
 
 export type ArcaConfig = ReturnType<typeof getArcaConfig>;
+
+export const INVOICING_SETTINGS_ID = "default";
+
+// Interruptor de Admin > Facturación: al prenderlo se guarda la fecha y sólo se factura lo vendido desde ese momento
+// (lo anterior lo facturó Nico a mano). ARCA_INVOICING_ENABLED=false en el servidor lo apaga en una emergencia.
+export async function getActiveArcaConfig() {
+  const fromEnv = getArcaConfig();
+  const settings = await prisma.invoicingSettings.findUnique({ where: { id: INVOICING_SETTINGS_ID } }).catch(() => null);
+  const useEnvCertificate = Boolean(fromEnv.certificatePem && fromEnv.privateKeyPem);
+  const base = useEnvCertificate
+    ? fromEnv
+    : { ...fromEnv, certificatePem: normalizePem(settings?.certificatePem ?? ""), privateKeyPem: normalizePem(settings?.privateKeyPem ?? "") };
+  const configured = Boolean(base.certificatePem && base.privateKeyPem);
+  const switchedOn = Boolean(settings?.enabled && settings.since);
+  return {
+    ...base,
+    configured,
+    certificateSource: useEnvCertificate ? ("env" as const) : configured ? ("admin" as const) : null,
+    switchedOn,
+    forcedOff: env.ARCA_INVOICING_ENABLED === "false",
+    enabled: configured && switchedOn && env.ARCA_INVOICING_ENABLED !== "false",
+    invoicingSince: switchedOn ? (settings?.since ?? null) : null,
+    updatedBy: settings?.updatedBy ?? null,
+  };
+}
+
+export type ActiveArcaConfig = Awaited<ReturnType<typeof getActiveArcaConfig>>;
 
 export function assertArcaCredentials(config: ArcaConfig) {
   if (!config.certificatePem || !config.privateKeyPem) {

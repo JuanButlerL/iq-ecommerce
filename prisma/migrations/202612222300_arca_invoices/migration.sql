@@ -56,3 +56,19 @@ CREATE TABLE "arca_access_tickets" (
     "updated_at" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "arca_access_tickets_pkey" PRIMARY KEY ("id")
 );
+
+-- Interruptor de la facturación automática (Admin > Facturación).
+CREATE TABLE "invoicing_settings" (
+    "id" TEXT NOT NULL DEFAULT 'default',
+    "enabled" BOOLEAN NOT NULL DEFAULT false,
+    "since" TIMESTAMP(3),
+    "private_key_pem" TEXT,
+    "csr_pem" TEXT,
+    "certificate_pem" TEXT,
+    "last_test_at" TIMESTAMP(3),
+    "last_test_ok" BOOLEAN,
+    "last_test_message" TEXT,
+    "updated_by" TEXT,
+    "updated_at" TIMESTAMP(3) NOT NULL,
+    CONSTRAINT "invoicing_settings_pkey" PRIMARY KEY ("id")
+);
