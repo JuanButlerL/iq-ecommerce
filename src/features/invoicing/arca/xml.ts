@@ -10,9 +10,10 @@ export function xmlUnescape(value: string) {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&")
+    // El padrón de ARCA manda los acentos como entidad numérica (a veces escapada dos veces: "&amp;#209;").
     .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)))
-    .replace(/&amp;/g, "&");
+    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number(dec)));
 }
 
 // Primer valor de una etiqueta (sin importar el prefijo de namespace).

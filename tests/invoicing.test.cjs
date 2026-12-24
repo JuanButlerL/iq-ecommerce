@@ -187,4 +187,5 @@ test('receptor: CUIT inexistente no recibe A; DNI no consulta el padrón', async
 
 test('XML unescape reads numeric entities from the padrón (Ñ, acentos)', () => {
   assert.equal(xml.xmlUnescape('PADRE CASTA&#209;EDA &amp; HIJOS &#xE9;'), 'PADRE CASTAÑEDA & HIJOS é');
+  assert.equal(xml.xmlUnescape('CASTA&amp;#209;EDA'), 'CASTAÑEDA');
 });
