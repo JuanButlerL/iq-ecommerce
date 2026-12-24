@@ -430,10 +430,10 @@ export async function processPendingInvoices(limit = 20) {
 }
 
 // Simulación para revisar antes de prender: arma la factura de los últimos pedidos pagos (con el padrón) sin crearla.
-export async function simulateRecentOrderInvoices(limit = 15) {
+export async function simulateRecentOrderInvoices(limit = 15, channel?: "RETAIL" | "WHOLESALE") {
   const config = await getActiveArcaConfig();
   const orders = await prisma.order.findMany({
-    where: { isTestOrder: false, totalArs: { gt: 0 }, orderStatus: { in: ["PAID", "PROOF_UPLOADED", "PREPARING", "SHIPPED", "DELIVERED"] } },
+    where: { ...(channel ? { channel } : {}), isTestOrder: false, totalArs: { gt: 0 }, orderStatus: { in: ["PAID", "PROOF_UPLOADED", "PREPARING", "SHIPPED", "DELIVERED"] } },
     orderBy: { createdAt: "desc" },
     take: limit,
     select: { ...orderForInvoiceSelect, publicOrderNumber: true },
