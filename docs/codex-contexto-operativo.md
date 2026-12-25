@@ -239,6 +239,14 @@ Si se va a hacer `git pull`:
 
 ## Historial de ajustes relevantes
 
+### 2026-12-25 - Deploy en producción: la factura del pedido web llega a la planilla y a la AppSheet (`3936d7a`, ya en main)
+
+- Deployado el 25/12 ~20:55 ART (Caso A, sin migraciones). Rollback: imagen `web-app:rollback-5336f88`, commit en `/opt/iqkids/backups/pre-factura-web-appsheet-20261225.commit`.
+- La sincronización del pedido manda `factura_numero`, `factura_url`, `nota_credito_numero` y `nota_credito_url` (factura/NC autorizadas del pedido). Al autorizarse una factura o NC de un pedido web, el pedido se vuelve a sincronizar solo.
+- Apps Script de la planilla de pedidos (`ecommerce_propio_db`): `ORDER_COLUMNS` con las 4 columnas (implementación de la web app en versión 15; rollback = 14) y `copiarFacturasWebApp_()` en EnvioInmediato.gs: copia el PDF a `movements_docs` (DocType "Factura", número en Notes, sin duplicar), igual que las de ML y el botón Facturar de la app. `CARGA_facturasWebEmitidas()` cargó las 4 facturas web emitidas antes del cambio.
+- Probado: reenvío del pedido 26121166 desde el admin vuelve a completar las columnas en la planilla; en `movements_docs` quedan las 5 facturas (4 web + 1 ML), sin duplicados.
+- Ojo: las marcas viejas "Facturado masivamente" (DocType Factura sin archivo) son de la B diaria manual; con la facturación automática ya no hacen falta.
+
 ### 2026-12-24 - Deploy en producción: ajustes visuales de la Home minorista (`5336f88`, ya en main)
 
 - Deployado el 24/12 ~16:30 ART (Caso A, solo frontend, sin migraciones) desde `feature/home-ajustes-mobile` (PR #59, fast-forward de main `8cd97aa` → `5336f88`). Commit anterior en `/opt/iqkids/backups/pre-home-ajustes-20261224.commit`; imagen de respaldo `web-app:rollback-8cd97aa`.

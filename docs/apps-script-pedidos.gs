@@ -50,7 +50,12 @@ const ORDER_COLUMNS = [
   'fecha_despacho',
   'estado_envio',
   'remito_numero',
-  'remito_url'
+  'remito_url',
+  // Factura ARCA del pedido (y nota de crédito si se anuló): EnvioInmediato la carga en movements_docs.
+  'factura_numero',
+  'factura_url',
+  'nota_credito_numero',
+  'nota_credito_url'
 ];
 
 const ITEM_COLUMNS = [
