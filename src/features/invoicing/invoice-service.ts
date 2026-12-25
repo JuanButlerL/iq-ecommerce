@@ -74,6 +74,17 @@ function arcaDateToDate(value: string) {
 
 // Pide el CAE de un comprobante pendiente. Devuelve la factura actualizada.
 export async function processInvoice(invoiceId: string): Promise<Invoice> {
+  const result = await authorizeInvoice(invoiceId);
+  // Recién autorizada: el pedido web viaja otra vez a la planilla con el PDF, y la app lo suma al movimiento.
+  if (result.orderId && result.status === InvoiceStatus.AUTHORIZED && result.issuedAt && Date.now() - result.issuedAt.getTime() < 60_000) {
+    void import("@/features/orders/services/sync-service")
+      .then(({ syncOrder }) => syncOrder(result.orderId!))
+      .catch((error) => console.error("No se pudo sincronizar el pedido con la factura", result.orderId, error));
+  }
+  return result;
+}
+
+async function authorizeInvoice(invoiceId: string): Promise<Invoice> {
   const config = await getActiveArcaConfig();
   return withWsfeLock(async () => {
     const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { creditedInvoice: true } });

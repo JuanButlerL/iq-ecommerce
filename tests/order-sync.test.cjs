@@ -62,6 +62,8 @@ const { isOutOfSync } = load('src/features/orders/services/sync-service.ts', {
   '@/lib/storage/payment-proofs': {},
   '@/lib/storage/shipping-labels': {},
   '@/lib/utils/datetime': {},
+  '@/features/invoicing/pdf': { invoicePdfUrl: () => '' },
+  '@/features/invoicing/rules': { formatCbteNumber: () => '' },
 });
 
 const job = (estado, response) => ({ provider: 'APPS_SCRIPT', logs: [{ requestPayload: { order: { estado } }, responsePayload: response }] });

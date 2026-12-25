@@ -48,6 +48,11 @@ export type OrderSheetRow = {
   // Remito automático (mayorista con entrega en sucursal o expreso). Vacío en el resto.
   remito_numero: string;
   remito_url: string;
+  // Factura ARCA del pedido (y su nota de crédito si se anuló). Vacío mientras no se emitió.
+  factura_numero: string;
+  factura_url: string;
+  nota_credito_numero: string;
+  nota_credito_url: string;
 };
 
 export type OrderItemSheetRow = {

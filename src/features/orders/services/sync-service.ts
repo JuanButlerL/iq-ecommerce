@@ -10,6 +10,26 @@ import { createPaymentProofSignedUrl } from "@/lib/storage/payment-proofs";
 import { formatArgentinaDateTime } from "@/lib/utils/datetime";
 import { createShippingLabelUrl } from "@/lib/storage/shipping-labels";
 import { ensureOrderRemito, formatRemitoNumber, remitoUrl } from "@/features/wholesale/remito";
+import { invoicePdfUrl } from "@/features/invoicing/pdf";
+import { formatCbteNumber } from "@/features/invoicing/rules";
+
+// Factura y nota de crédito autorizadas del pedido, para que la app las sume al movimiento como documentos.
+async function buildInvoiceColumns(orderId: string) {
+  const authorized = await prisma.invoice.findMany({
+    where: { orderId, environment: env.ARCA_ENVIRONMENT, status: "AUTHORIZED", number: { not: null } },
+    orderBy: { issuedAt: "desc" },
+    select: { id: true, kind: true, letter: true, pointOfSale: true, number: true },
+  });
+  const invoice = authorized.find((row) => row.kind === "INVOICE");
+  const creditNote = authorized.find((row) => row.kind === "CREDIT_NOTE");
+  const label = (row: (typeof authorized)[number], name: string) => `${name} ${row.letter} ${formatCbteNumber(row.pointOfSale, row.number!)}`;
+  return {
+    factura_numero: invoice ? label(invoice, "Factura") : "",
+    factura_url: invoice ? invoicePdfUrl(invoice.id) : "",
+    nota_credito_numero: creditNote ? label(creditNote, "Nota de crédito") : "",
+    nota_credito_url: creditNote ? invoicePdfUrl(creditNote.id) : "",
+  };
+}
 
 const CARRIER_SHEET_LABELS = { OWN: "PROPIA", ANDREANI: "ANDREANI", CORREO_AR: "CORREO" } as const;
 
@@ -138,6 +158,10 @@ async function buildOrderSyncPayload(orderId: string): Promise<OrderSyncPayload>
     ...(await buildShippingColumns(order)),
     remito_numero: remito ? formatRemitoNumber(remito.pointOfSale, remito.number) : "",
     remito_url: remito ? remitoUrl(order.id) : "",
+    ...(await buildInvoiceColumns(order.id).catch((error) => {
+      console.error("No se pudieron leer las facturas del pedido", order.publicOrderNumber, error);
+      return { factura_numero: "", factura_url: "", nota_credito_numero: "", nota_credito_url: "" };
+    })),
   };
 
   const itemRows: OrderItemSheetRow[] = order.items.flatMap((item) => {
