@@ -27,6 +27,43 @@ export const productFormSchema = z.object({
   lengthCm: z.coerce.number().int().min(1).max(150).nullable().optional(),
   widthCm: z.coerce.number().int().min(1).max(150).nullable().optional(),
   heightCm: z.coerce.number().int().min(1).max(150).nullable().optional(),
+  // Combo con regalo: cuántos displays trae y entre qué productos se eligen los sabores. Vacío = producto común.
+  comboDisplays: z.coerce.number().int().min(1).max(24).nullable().optional(),
+  comboOptionProductIds: z.array(z.string().uuid()).max(20).default([]),
+  comboAllowRepeat: z.boolean().default(false),
+  comboGiftLabel: z.string().trim().max(80).optional().or(z.literal("")),
+  comboAllowCoupons: z.boolean().default(false),
+  // Cupo total a la venta y tope por pedido. Vacío = sin límite.
+  stockLimit: z.coerce.number().int().min(0).max(100000).nullable().optional(),
+  maxPerOrder: z.coerce.number().int().min(1).max(99).nullable().optional(),
+  // Fecha y hora de Argentina, como las da un input datetime-local ("2026-12-30T09:00"). Vacío = sin fecha.
+  saleStartsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Fecha inválida.").optional().or(z.literal("")),
+  saleEndsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Fecha inválida.").optional().or(z.literal("")),
+}).superRefine((value, ctx) => {
+  if (value.comboDisplays) {
+    if (value.comboOptionProductIds.length === 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["comboOptionProductIds"], message: "Elegí los sabores del combo." });
+    } else if (!value.comboAllowRepeat && value.comboOptionProductIds.length < value.comboDisplays) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["comboOptionProductIds"],
+        message: `Sin repetir sabores hacen falta al menos ${value.comboDisplays} sabores.`,
+      });
+    }
+  }
+  if (value.saleStartsAt && value.saleEndsAt && value.saleEndsAt <= value.saleStartsAt) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["saleEndsAt"], message: "La fecha de fin tiene que ser posterior al inicio." });
+  }
 });
+
+// "2026-12-30T09:00" (hora de Argentina) → Date. Y al revés, para mostrarla en el formulario.
+export function argentinaLocalToDate(value?: string | null) {
+  return value ? new Date(`${value}:00-03:00`) : null;
+}
+
+export function dateToArgentinaLocal(value?: Date | null) {
+  if (!value) return "";
+  return new Date(value.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 16);
+}
 
 export type ProductFormInput = z.infer<typeof productFormSchema>;

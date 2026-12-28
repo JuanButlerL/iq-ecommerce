@@ -8,6 +8,8 @@ import { ProductPrice } from "@/features/catalog/components/product-price";
 import { HomeProductsScroller } from "@/features/catalog/components/home-products-scroller";
 import { HOME_PRODUCTS_GRID_LIMIT } from "@/features/catalog/lib/home-products";
 import { getVisibleProducts } from "@/features/catalog/queries";
+import { withProductAvailability } from "@/features/catalog/combo-stock";
+import { isComboProduct } from "@/features/catalog/lib/combo";
 import { getHomeFeaturedProductSlots } from "@/features/home-featured-products/queries";
 import { HomeHeroCarousel, type HomeHeroSlide } from "@/features/home-slides/components/home-hero-carousel";
 import { ORIGINAL_HERO_IMAGE, ORIGINAL_HERO_IMAGE_CLASS, withHeroImageFraming } from "@/features/home-slides/lib/hero-slides";
@@ -351,6 +353,8 @@ function HomeFeaturedSlotCard({
               accent={theme.accent}
               buttonLabel={buttonLabel}
               productHref={`/productos/${product.slug}`}
+              isCombo={isComboProduct(product)}
+              soldOut={product.manualSoldOut}
             />
           </div>
         </div>
@@ -408,11 +412,17 @@ export default async function HomePage() {
   const visibleFeaturedSlots = homeFeaturedSlots.filter(
     (slot: typeof homeFeaturedSlots[number]) => slot.product.active && slot.product.visible,
   );
+  // Mismo stock, cupo y ventana de venta que el resto de la tienda (un combo fuera de fecha no aparece).
+  const slotProducts = await withProductAvailability(visibleFeaturedSlots.map((slot) => applyProductDiscount(slot.product)));
+  const availableFeaturedSlots = visibleFeaturedSlots.flatMap((slot) => {
+    const product = slotProducts.find((entry) => entry.id === slot.product.id);
+    return product ? [{ slot, product }] : [];
+  });
   const homeProductCards: HomeProductCardItem[] =
-    visibleFeaturedSlots.length > 0
-      ? visibleFeaturedSlots.map((slot: typeof homeFeaturedSlots[number]) => ({
+    availableFeaturedSlots.length > 0
+      ? availableFeaturedSlots.map(({ slot, product }) => ({
           slotOrder: slot.slotOrder,
-          product: applyProductDiscount(slot.product),
+          product,
           eyebrow: slot.eyebrow,
           title: slot.title,
           description: slot.description,

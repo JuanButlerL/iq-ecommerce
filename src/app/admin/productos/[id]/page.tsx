@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 
 import { ProductForm } from "@/features/admin/components/product-form";
-import { getAdminProductById } from "@/features/products/queries";
+import { getAdminProductById, getComboProductOptions, getProductStockUsed } from "@/features/products/queries";
+import { parseComboOptionIds } from "@/features/catalog/lib/combo";
+import { dateToArgentinaLocal } from "@/lib/validations/product";
 import { requireAdminSection } from "@/lib/auth/admin";
 
 export default async function AdminEditProductPage({
@@ -17,10 +19,17 @@ export default async function AdminEditProductPage({
     notFound();
   }
 
+  const [comboProductOptions, stockUsed] = await Promise.all([
+    getComboProductOptions(),
+    product.stockLimit != null ? getProductStockUsed(product.id) : Promise.resolve(null),
+  ]);
+
   return (
     <ProductForm
       mode="edit"
       productId={product.id}
+      comboProductOptions={comboProductOptions}
+      stockUsed={stockUsed}
       initialValue={{
         name: product.name,
         slug: product.slug,
@@ -41,6 +50,15 @@ export default async function AdminEditProductPage({
         lengthCm: product.lengthCm,
         widthCm: product.widthCm,
         heightCm: product.heightCm,
+        comboDisplays: product.comboDisplays,
+        comboOptionProductIds: parseComboOptionIds(product.comboOptionProductIds),
+        comboAllowRepeat: product.comboAllowRepeat,
+        comboGiftLabel: product.comboGiftLabel,
+        comboAllowCoupons: product.comboAllowCoupons,
+        stockLimit: product.stockLimit,
+        maxPerOrder: product.maxPerOrder,
+        saleStartsAt: dateToArgentinaLocal(product.saleStartsAt),
+        saleEndsAt: dateToArgentinaLocal(product.saleEndsAt),
         images: product.images.map((image) => ({
           filePath: image.filePath,
           publicUrl: image.publicUrl,

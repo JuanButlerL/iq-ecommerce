@@ -398,7 +398,7 @@ export async function notifyCustomer(shipmentId: string) {
     destination: shipmentDestinationLabel(order),
     orderUrl,
     summary: {
-      items: order.items.map((item) => ({ name: item.productNameSnapshot, quantity: item.quantity, totalArs: item.lineTotalArs })),
+      items: order.items.map((item) => ({ name: withGiftLabel(item.productNameSnapshot, item.giftLabel), quantity: item.quantity, totalArs: item.lineTotalArs })),
       discounts: [
         { label: order.couponCode ? `Cupón ${order.couponCode}` : "Descuento", amountArs: order.discountArs ?? 0 },
         { label: "Descuento especial", amountArs: order.extraDiscountArs ?? 0 },
@@ -542,4 +542,10 @@ export async function attachManualLabel(shipmentId: string, file: File, actor: s
   await logEvent(prisma, shipmentId, "manual_label", `Etiqueta subida a mano (${file.name}).`, actor);
   await prisma.order.update({ where: { id: shipment.orderId }, data: { syncStatus: "PENDING" } });
   await syncOrder(shipment.orderId).catch(() => undefined);
+}
+
+// "Combo 3 displays (1 Maní · 1 Cacao · 1 Banana) + Lanchera de regalo", salvo que el nombre ya lo diga.
+function withGiftLabel(name: string, giftLabel: string | null) {
+  const gift = giftLabel?.trim();
+  return gift && !name.toLocaleLowerCase("es").includes(gift.toLocaleLowerCase("es")) ? `${name} + ${gift}` : name;
 }

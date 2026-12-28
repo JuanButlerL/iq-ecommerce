@@ -8,6 +8,19 @@ import {
   getProductLinePricing,
   summarizeProductLines,
 } from "@/features/catalog/lib/product-discount";
+import {
+  comboComponents,
+  comboSelectionError,
+  comboSelectionIsFixed,
+  defaultComboSelection,
+  describeComboSelection,
+  isComboProduct,
+  isWithinSaleWindow,
+  parseComboOptionIds,
+  toComboOptions,
+  type ComboComponent,
+} from "@/features/catalog/lib/combo";
+import { countReservedUnits, DEFAULT_STOCK_HOLD_HOURS, lockProductStock } from "@/features/catalog/combo-stock";
 import { getCouponDiscountLabel } from "@/features/coupons/lib/coupon-pricing";
 import { getCouponPreviewForLines } from "@/features/coupons/queries";
 import { recordReferralOrder } from "@/features/referrals/checkout";
@@ -48,6 +61,46 @@ function buildProductPromoNote(lines: Array<Parameters<typeof getProductLinePric
   });
 
   return promos.length ? ` Promos por producto: ${promos.join(", ")}.` : "";
+}
+
+function soldOutMessage(product: { name: string; comboGiftLabel?: string | null }) {
+  return product.comboGiftLabel?.trim()
+    ? `Se agotó el cupo de "${product.name}". Quitalo del carrito para seguir con tu compra.`
+    : `Se agotó "${product.name}". Quitalo del carrito para seguir con tu compra.`;
+}
+
+// Sabores de cada combo del carrito, validados contra los que están a la venta.
+async function resolveComboLines(
+  items: CheckoutInput["items"],
+  products: Array<{ id: string; name: string; comboDisplays: number | null; comboOptionProductIds: Prisma.JsonValue; comboAllowRepeat: boolean }>,
+) {
+  const lines = new Map<string, { components: ComboComponent[]; description: string }>();
+  const combos = products.filter((product) => isComboProduct(product));
+  if (combos.length === 0) return lines;
+
+  const optionIds = [...new Set(combos.flatMap((product) => parseComboOptionIds(product.comboOptionProductIds)))];
+  const optionProducts = await prisma.product.findMany({
+    where: { id: { in: optionIds }, active: true, manualSoldOut: false },
+    select: { id: true, name: true },
+  });
+
+  for (const product of combos) {
+    const item = items.find((entry) => entry.productId === product.id);
+    if (!item) continue;
+    const options = toComboOptions(optionProducts, parseComboOptionIds(product.comboOptionProductIds));
+    // Sin nada que elegir (un display de cada sabor) o desde un carrito recuperado sin sabores: la propuesta.
+    const selection = item.selection?.length ? item.selection : comboSelectionIsFixed(product, options) ? defaultComboSelection(product, options) : undefined;
+    const error = comboSelectionError(product, selection, options.map((option) => option.id));
+    if (error || !selection) {
+      throw new AppError(`${product.name}: ${error ?? "elegí los sabores."}`, 400);
+    }
+    lines.set(product.id, {
+      components: comboComponents(selection, options),
+      description: describeComboSelection(selection, options),
+    });
+  }
+
+  return lines;
 }
 
 type CreatedCheckoutOrder = {
@@ -114,6 +167,28 @@ export async function createOrderFromCheckout(input: CheckoutInput) {
 
   if (products.length !== productIds.length) {
     throw new AppError("Uno o mas productos ya no estan disponibles.", 400);
+  }
+
+  if (products.some((product) => !isWithinSaleWindow(product))) {
+    throw new AppError("Uno o mas productos ya no estan disponibles.", 400);
+  }
+
+  // Combos: sabores elegidos, tope por pedido y cupo. El cupo se vuelve a contar con bloqueo al crear el pedido.
+  const stockHoldHours = settings.orderReservationHours ?? DEFAULT_STOCK_HOLD_HOURS;
+  const comboLines = await resolveComboLines(input.items, products);
+
+  for (const item of input.items) {
+    const product = products.find((entry) => entry.id === item.productId);
+    if (!product) continue;
+    if (product.maxPerOrder != null && item.quantity > product.maxPerOrder) {
+      throw new AppError(`${product.name}: podés llevar hasta ${product.maxPerOrder} por pedido.`, 400);
+    }
+    if (product.stockLimit != null) {
+      const reserved = await countReservedUnits(prisma, product.id, stockHoldHours);
+      if (reserved + item.quantity > product.stockLimit) {
+        throw new AppError(soldOutMessage(product), 409);
+      }
+    }
   }
 
   const cartLines = input.items.flatMap((item) => {
@@ -307,6 +382,15 @@ export async function createOrderFromCheckout(input: CheckoutInput) {
           });
         }
 
+        for (const product of products.filter((entry) => entry.stockLimit != null)) {
+          const quantity = input.items.find((item) => item.productId === product.id)?.quantity ?? 0;
+          await lockProductStock(tx, product.id);
+          const reserved = await countReservedUnits(tx, product.id, stockHoldHours);
+          if (reserved + quantity > (product.stockLimit as number)) {
+            throw new AppError(soldOutMessage(product), 409);
+          }
+        }
+
         await tx.orderItem.createMany({
           data: input.items.map((item) => {
             const product = products.find((entry) => entry.id === item.productId);
@@ -317,15 +401,22 @@ export async function createOrderFromCheckout(input: CheckoutInput) {
 
             const linePricing = getProductLinePricing({ ...product, quantity: item.quantity });
 
+            const combo = comboLines.get(product.id);
+
             return {
               orderId: order.id,
               productId: product.id,
-              productNameSnapshot: product.name,
+              // Combo: "Combo 3 displays + lanchera (1 Maní · 1 Cacao · 1 Banana)". La sincronización lo abre
+              // en sus displays, igual que un bulto mayorista.
+              productNameSnapshot: combo ? `${product.name} (${combo.description})` : product.name,
               unitPriceArs: product.priceArs,
               quantity: item.quantity,
               lineTotalArs: linePricing.lineTotalArs,
               freeUnits: linePricing.freeUnits,
               promoLabel: linePricing.promoLabel,
+              ...(combo
+                ? { wholesaleComponents: combo.components as Prisma.InputJsonValue, giftLabel: product.comboGiftLabel?.trim() || null }
+                : {}),
             };
           }),
         });

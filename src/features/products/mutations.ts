@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/errors/app-error";
-import { productFormSchema } from "@/lib/validations/product";
+import { argentinaLocalToDate, productFormSchema } from "@/lib/validations/product";
 
 type ProductImageInput = {
   filePath: string;
@@ -47,6 +47,13 @@ export async function saveProduct(payload: ProductPayload, productId?: string) {
     visualAccentHex: parsed.data.visualAccentHex || null,
     visualSurfaceHex: parsed.data.visualSurfaceHex || null,
     visualTextHex: parsed.data.visualTextHex || null,
+    comboDisplays: parsed.data.comboDisplays || null,
+    comboOptionProductIds: parsed.data.comboDisplays ? parsed.data.comboOptionProductIds.filter((id) => id !== productId) : [],
+    comboGiftLabel: parsed.data.comboGiftLabel?.trim() || null,
+    stockLimit: parsed.data.stockLimit ?? null,
+    maxPerOrder: parsed.data.maxPerOrder ?? null,
+    saleStartsAt: argentinaLocalToDate(parsed.data.saleStartsAt),
+    saleEndsAt: argentinaLocalToDate(parsed.data.saleEndsAt),
   };
 
   if (payload.images.length === 0) {

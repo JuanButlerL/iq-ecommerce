@@ -85,6 +85,9 @@ export const COUPON_EXCLUDES_DISCOUNTED_MESSAGE = "El cupón no aplica a product
 type PromoLine = {
   activeDiscountPercentage: number | null;
   activeBuyQuantity?: number | null;
+  // Combo con regalo: solo suma al cupón si el admin lo permite.
+  comboDisplays?: number | null;
+  comboAllowCoupons?: boolean | null;
 };
 
 export function hasActiveProductPromo(line: PromoLine) {
@@ -96,12 +99,10 @@ export function hasActiveProductPromo(line: PromoLine) {
  * only over the lines without an active product promo.
  */
 export function getCouponEligibleLines<T extends PromoLine>(lines: T[]) {
-  return lines.filter((line) => !hasActiveProductPromo(line));
+  return lines.filter((line) => !hasActiveProductPromo(line) && !(line.comboDisplays && !line.comboAllowCoupons));
 }
 
-export function getCouponEligibleSubtotal(
-  lines: { priceArs: number; activeDiscountPercentage: number | null; activeBuyQuantity?: number | null; quantity: number }[],
-) {
+export function getCouponEligibleSubtotal(lines: Array<PromoLine & { priceArs: number; quantity: number }>) {
   return getCouponEligibleLines(lines).reduce((total, line) => total + line.priceArs * line.quantity, 0);
 }
 

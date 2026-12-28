@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { announceCartItemAdded } from "@/features/cart/cart-feedback-event";
 import { useCartStore } from "@/features/cart/store";
@@ -14,6 +15,9 @@ type HomeProductCardActionsProps = {
   accent: string;
   buttonLabel: string;
   productHref: string;
+  // Combo: los sabores se eligen en la ficha, así que el botón lleva ahí.
+  isCombo?: boolean;
+  soldOut?: boolean;
 };
 
 export function HomeProductCardActions({
@@ -23,7 +27,10 @@ export function HomeProductCardActions({
   accent,
   buttonLabel,
   productHref,
+  isCombo = false,
+  soldOut = false,
 }: HomeProductCardActionsProps) {
+  const router = useRouter();
   const addItem = useCartStore((state) => state.addItem);
   const updateItem = useCartStore((state) => state.updateItem);
   const quantityInCart = useCartStore(
@@ -37,6 +44,22 @@ export function HomeProductCardActions({
     trackAddToCart({ productId, productName, priceArs, quantity: 1 });
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1200);
+  }
+
+  if (isCombo) {
+    return (
+      <ProductCardActionsView
+        quantity={0}
+        added={false}
+        accent={accent}
+        buttonLabel={buttonLabel}
+        addLabel={soldOut ? "Agotado" : "Elegir sabores"}
+        productHref={productHref}
+        onAdd={() => router.push(productHref)}
+        onDecrease={() => undefined}
+        onIncrease={() => undefined}
+      />
+    );
   }
 
   return (

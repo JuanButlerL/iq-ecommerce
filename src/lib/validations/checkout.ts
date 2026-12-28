@@ -18,6 +18,8 @@ const provinceNames = new Set(ARGENTINA_PROVINCES.map((province) => province.nam
 export const checkoutItemSchema = z.object({
   productId: z.string().uuid(),
   quantity: z.coerce.number().int().min(1).max(99),
+  // Combo: el sabor de cada display.
+  selection: z.array(z.string().uuid()).max(24).optional(),
 });
 
 const checkoutBaseSchema = z.object({

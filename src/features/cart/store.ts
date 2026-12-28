@@ -6,11 +6,13 @@ import { persist, createJSONStorage } from "zustand/middleware";
 type CartItem = {
   productId: string;
   quantity: number;
+  // Combo: sabor (productId) de cada display elegido en la ficha.
+  selection?: string[];
 };
 
 type CartState = {
   items: CartItem[];
-  addItem: (productId: string, quantity?: number) => void;
+  addItem: (productId: string, quantity?: number, selection?: string[]) => void;
   updateItem: (productId: string, quantity: number) => void;
   removeItem: (productId: string) => void;
   replaceItems: (items: CartItem[]) => void;
@@ -21,8 +23,19 @@ export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
       items: [],
-      addItem: (productId, quantity = 1) => {
+      addItem: (productId, quantity = 1, selection) => {
         const existing = get().items.find((item) => item.productId === productId);
+
+        // Un combo se vuelve a armar desde la ficha: reemplaza los sabores y la cantidad de la línea.
+        if (selection) {
+          const line = { productId, quantity: Math.min(quantity, 99), selection };
+          set({
+            items: existing
+              ? get().items.map((item) => (item.productId === productId ? line : item))
+              : [...get().items, line],
+          });
+          return;
+        }
 
         if (existing) {
           set({
@@ -62,6 +75,7 @@ export const useCartStore = create<CartState>()(
           .map((item) => ({
             productId: item.productId,
             quantity: Math.min(item.quantity, 99),
+            ...(item.selection?.length ? { selection: item.selection } : {}),
           }));
 
         set({ items: sanitizedItems });

@@ -15,6 +15,9 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useCartStore } from "@/features/cart/store";
+import type { ProductAvailability } from "@/features/catalog/combo-stock";
+import { CartComboDetails, cartLineMaxQuantity } from "@/features/cart/components/cart-combo-details";
+import { isComboProduct } from "@/features/catalog/lib/combo";
 import { announceCartItemAdded } from "@/features/cart/cart-feedback-event";
 import { ProductPrice } from "@/features/catalog/components/product-price";
 import {
@@ -42,7 +45,7 @@ import { checkoutCustomerSchema, type CheckoutCustomerInput } from "@/lib/valida
 import { formatArs } from "@/lib/utils/currency";
 import { getBrowserMarketingContext } from "@/lib/marketing/client";
 
-type ProductWithImages = Product & { images: ProductImage[] } & ProductPricing;
+type ProductWithImages = Product & { images: ProductImage[] } & ProductPricing & ProductAvailability;
 type SettingsWithRule = Omit<StoreSettings, "bankTransferDiscountPercentage"> & {
   bankTransferDiscountPercentage: number;
   activeShippingRule: (ShippingRule & { provinces: ShippingRuleProvince[] }) | null;
@@ -173,7 +176,7 @@ export function CheckoutPage({
     return products
       .filter((product) => {
         const productLabel = `${product.homeVarietyLabel ?? ""} ${product.name}`.toLocaleLowerCase("es");
-        return !selectedProductIds.has(product.id) && !product.manualSoldOut && !productLabel.includes("mix");
+        return !selectedProductIds.has(product.id) && !product.manualSoldOut && !isComboProduct(product) && !productLabel.includes("mix");
       })
       .slice(0, 3);
   }, [items, products]);
@@ -525,6 +528,7 @@ export function CheckoutPage({
               items: productItems.map((item) => ({
                 productId: item.productId,
                 quantity: item.quantity,
+                ...(item.selection?.length ? { selection: item.selection } : {}),
               })),
             }),
           });
@@ -837,6 +841,7 @@ export function CheckoutPage({
             <div key={item.productId} className="flex items-start justify-between gap-3">
               <span className="pr-2">
                 {item.product.name} x {item.quantity}
+                <CartComboDetails product={item.product} selection={item.selection} compact />
                 {(() => {
                   const linePricing = getProductLinePricing({ ...item.product, quantity: item.quantity });
                   return linePricing.promoLabel ? (

@@ -67,11 +67,24 @@ type ProductFormProps = {
     lengthCm?: number | null;
     widthCm?: number | null;
     heightCm?: number | null;
+    comboDisplays?: number | null;
+    comboOptionProductIds?: string[];
+    comboAllowRepeat?: boolean;
+    comboGiftLabel?: string | null;
+    comboAllowCoupons?: boolean;
+    stockLimit?: number | null;
+    maxPerOrder?: number | null;
+    saleStartsAt?: string;
+    saleEndsAt?: string;
     images: ProductImageInput[];
   };
+  // Productos que se pueden elegir como sabores de un combo.
+  comboProductOptions?: { id: string; name: string }[];
+  // Unidades del cupo ya tomadas (pagas, con comprobante o reservadas).
+  stockUsed?: number | null;
 };
 
-export function ProductForm({ mode, productId, initialValue }: ProductFormProps) {
+export function ProductForm({ mode, productId, initialValue, comboProductOptions = [], stockUsed = null }: ProductFormProps) {
   const router = useRouter();
   const [images, setImages] = useState<ProductImageInput[]>(normalizeImages(initialValue?.images ?? []));
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +109,17 @@ export function ProductForm({ mode, productId, initialValue }: ProductFormProps)
     lengthCm: initialValue?.lengthCm ?? null,
     widthCm: initialValue?.widthCm ?? null,
     heightCm: initialValue?.heightCm ?? null,
+    comboDisplays: initialValue?.comboDisplays ?? null,
+    comboOptionProductIds: initialValue?.comboOptionProductIds ?? [],
+    comboAllowRepeat: initialValue?.comboAllowRepeat ?? false,
+    comboGiftLabel: initialValue?.comboGiftLabel ?? "",
+    comboAllowCoupons: initialValue?.comboAllowCoupons ?? false,
+    stockLimit: initialValue?.stockLimit ?? null,
+    maxPerOrder: initialValue?.maxPerOrder ?? null,
+    saleStartsAt: initialValue?.saleStartsAt ?? "",
+    saleEndsAt: initialValue?.saleEndsAt ?? "",
   });
+  const numberOrNull = (value: string) => (value === "" ? null : Number(value));
 
   return (
     <Card className="space-y-5 p-4 md:p-6">
@@ -208,6 +231,116 @@ export function ProductForm({ mode, productId, initialValue }: ProductFormProps)
               />
             ))}
           </div>
+        </div>
+        <div className="space-y-4 rounded-[1.5rem] border border-brand-ink/10 p-4 md:col-span-2">
+          <div>
+            <p className="font-bold text-brand-ink">Combo con regalo, cupo y fechas</p>
+            <p className="text-sm text-brand-ink/60">
+              Opcional. Para un combo (ej. 3 displays + lanchera de regalo) cargá cuántos displays trae y entre qué sabores se eligen.
+              El precio es el de arriba. Vacío = producto común.
+            </p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            <label className="space-y-1 text-sm font-bold text-brand-ink/70">
+              Displays del combo
+              <Input
+                type="number"
+                min={1}
+                placeholder="Ej. 3"
+                value={form.comboDisplays ?? ""}
+                onChange={(event) => setForm((current) => ({ ...current, comboDisplays: numberOrNull(event.target.value) }))}
+              />
+            </label>
+            <label className="space-y-1 text-sm font-bold text-brand-ink/70 md:col-span-2">
+              Regalo que va en la caja
+              <Input
+                placeholder="Ej. Lanchera de regalo"
+                value={form.comboGiftLabel}
+                onChange={(event) => setForm((current) => ({ ...current, comboGiftLabel: event.target.value }))}
+              />
+            </label>
+          </div>
+          {form.comboDisplays ? (
+            <div className="space-y-2">
+              <p className="text-sm font-bold text-brand-ink/70">Sabores a elegir</p>
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-4">
+                {comboProductOptions
+                  .filter((option) => option.id !== productId)
+                  .map((option) => (
+                    <Checkbox
+                      key={option.id}
+                      label={option.name}
+                      checked={form.comboOptionProductIds.includes(option.id)}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          comboOptionProductIds: event.target.checked
+                            ? [...current.comboOptionProductIds, option.id]
+                            : current.comboOptionProductIds.filter((id) => id !== option.id),
+                        }))
+                      }
+                    />
+                  ))}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-4">
+                <Checkbox
+                  label="Se pueden repetir sabores"
+                  checked={form.comboAllowRepeat}
+                  onChange={(event) => setForm((current) => ({ ...current, comboAllowRepeat: event.target.checked }))}
+                />
+                <Checkbox
+                  label="Acepta cupones"
+                  checked={form.comboAllowCoupons}
+                  onChange={(event) => setForm((current) => ({ ...current, comboAllowCoupons: event.target.checked }))}
+                />
+              </div>
+            </div>
+          ) : null}
+          <div className="grid gap-3 md:grid-cols-4">
+            <label className="space-y-1 text-sm font-bold text-brand-ink/70">
+              Cupo total
+              <Input
+                type="number"
+                min={0}
+                placeholder="Sin límite"
+                value={form.stockLimit ?? ""}
+                onChange={(event) => setForm((current) => ({ ...current, stockLimit: numberOrNull(event.target.value) }))}
+              />
+            </label>
+            <label className="space-y-1 text-sm font-bold text-brand-ink/70">
+              Máximo por pedido
+              <Input
+                type="number"
+                min={1}
+                placeholder="Sin límite"
+                value={form.maxPerOrder ?? ""}
+                onChange={(event) => setForm((current) => ({ ...current, maxPerOrder: numberOrNull(event.target.value) }))}
+              />
+            </label>
+            <label className="space-y-1 text-sm font-bold text-brand-ink/70">
+              A la venta desde
+              <Input
+                type="datetime-local"
+                value={form.saleStartsAt}
+                onChange={(event) => setForm((current) => ({ ...current, saleStartsAt: event.target.value }))}
+              />
+            </label>
+            <label className="space-y-1 text-sm font-bold text-brand-ink/70">
+              Hasta
+              <Input
+                type="datetime-local"
+                value={form.saleEndsAt}
+                onChange={(event) => setForm((current) => ({ ...current, saleEndsAt: event.target.value }))}
+              />
+            </label>
+          </div>
+          {form.stockLimit != null ? (
+            <p className="text-sm text-brand-ink/60">
+              {stockUsed != null ? `Cupo usado: ${stockUsed} de ${form.stockLimit}. ` : ""}
+              Cuentan los pedidos pagos, con comprobante o creados dentro de las horas de reserva de Configuración. Un pedido
+              cancelado devuelve su lugar. Al llenarse, el producto aparece como agotado.
+            </p>
+          ) : null}
         </div>
         <div className="md:col-span-2">
           <Textarea

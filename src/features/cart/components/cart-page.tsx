@@ -13,6 +13,9 @@ import { Card } from "@/components/ui/card";
 import { announceCartItemAdded } from "@/features/cart/cart-feedback-event";
 import { PRESET_CART_PARAM } from "@/features/cart/lib/preset-cart";
 import { useCartStore } from "@/features/cart/store";
+import type { ProductAvailability } from "@/features/catalog/combo-stock";
+import { CartComboDetails, cartLineMaxQuantity } from "@/features/cart/components/cart-combo-details";
+import { isComboProduct } from "@/features/catalog/lib/combo";
 import { ProductPrice } from "@/features/catalog/components/product-price";
 import { summarizeProductLines, type ProductPricing } from "@/features/catalog/lib/product-discount";
 import { trackEvent } from "@/lib/integrations/google-analytics/client";
@@ -26,7 +29,7 @@ import { formatArgentinaDateTime } from "@/lib/utils/datetime";
 import { getBrowserMarketingContext } from "@/lib/marketing/client";
 import { WELCOME_POPUP_EMAIL_STORAGE_KEY } from "@/lib/marketing/welcome-popup-copy";
 
-type ProductWithImages = Product & { images: ProductImage[] } & ProductPricing;
+type ProductWithImages = Product & { images: ProductImage[] } & ProductPricing & ProductAvailability;
 type SettingsWithRule = Omit<StoreSettings, "bankTransferDiscountPercentage"> & {
   bankTransferDiscountPercentage: number;
   activeShippingRule: (ShippingRule & { provinces: ShippingRuleProvince[] }) | null;
@@ -98,6 +101,7 @@ export function CartPage({ products, settings, recoveryToken, freeShippingLinkTo
         product.active &&
         product.visible &&
         !product.manualSoldOut &&
+        !isComboProduct(product) &&
         !selectedProductIds.has(product.id),
     );
   }, [items, products]);
@@ -499,6 +503,7 @@ export function CartPage({ products, settings, recoveryToken, freeShippingLinkTo
                   {product.name}
                 </h2>
                 <p className="mt-1 break-words text-xs font-extrabold leading-4 text-emerald-700 md:leading-5 md:text-sm">Seleccionado por nutricionistas - Sin sellos</p>
+                <CartComboDetails product={product} selection={cart.selection} />
                 <p className="mt-2 text-[0.95rem] leading-none text-brand-ink md:mt-1 md:text-sm md:text-brand-ink/60">
                   <ProductPrice
                     priceArs={product.priceArs}
@@ -550,7 +555,7 @@ export function CartPage({ products, settings, recoveryToken, freeShippingLinkTo
                     type="button"
                     className="flex h-9 w-9 items-center justify-center text-xl font-light text-brand-ink/70"
                     onClick={() => {
-                      if (cart.quantity >= 99) return;
+                      if (cart.quantity >= cartLineMaxQuantity(product)) return;
                       updateItem(product.id, cart.quantity + 1);
                       trackAddToCart({
                         productId: product.id,

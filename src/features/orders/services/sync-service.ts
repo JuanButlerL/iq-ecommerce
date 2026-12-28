@@ -63,6 +63,12 @@ async function buildShippingColumns(order: {
   } as const;
 }
 
+export function buildGiftNote(items: Array<{ giftLabel: string | null; quantity: number }>) {
+  const gifts = items.filter((item) => item.giftLabel?.trim());
+  if (gifts.length === 0) return "";
+  return `REGALO: ${gifts.map((item) => `${item.giftLabel!.trim()} x${item.quantity}`).join(", ")}`;
+}
+
 // Primer intento y un reintento rápido (el cliente está esperando); el resto lo levanta el cron.
 const SYNC_RETRY_DELAYS_MS = [0, 3_000];
 
@@ -138,7 +144,8 @@ async function buildOrderSyncPayload(orderId: string): Promise<OrderSyncPayload>
     altura: order.addressNumber ?? "",
     sin_altura: order.addressWithoutNumber === true,
     direccion_extra: order.addressExtra ?? "",
-    observaciones: order.notes ?? "",
+    // El regalo de un combo (lanchera) va primero en las observaciones, para que quien arma la caja lo vea.
+    observaciones: [buildGiftNote(order.items), order.notes].filter(Boolean).join(" | "),
     cupon: order.couponCode ?? "",
     porcentaje_descuento: order.discountPercentage ? Number(order.discountPercentage) : 0,
     descuento: order.discountArs,

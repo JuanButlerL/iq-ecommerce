@@ -8,6 +8,8 @@ import { HomeInstitutionalStrip } from "@/features/catalog/components/home-insti
 import { ProductGallery } from "@/features/catalog/components/product-gallery";
 import { ProductLongDescription } from "@/features/catalog/components/product-long-description";
 import { ProductPurchasePanel } from "@/features/catalog/components/product-purchase-panel";
+import { ComboPurchasePanel } from "@/features/catalog/components/combo-purchase-panel";
+import { isComboProduct } from "@/features/catalog/lib/combo";
 import { ProductCard } from "@/features/catalog/components/product-card";
 import { ProductPrice } from "@/features/catalog/components/product-price";
 import { getProductBySlug, getSimilarProducts } from "@/features/catalog/queries";
@@ -155,7 +157,22 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
 
           <ProductLongDescription content={product.longDescription} />
 
-          <ProductPurchasePanel productId={product.id} productName={product.name} priceArs={product.priceArs} />
+          {isComboProduct(product) ? (
+            <ComboPurchasePanel
+              productId={product.id}
+              productName={product.name}
+              priceArs={product.priceArs}
+              comboDisplays={product.comboDisplays ?? 0}
+              comboAllowRepeat={product.comboAllowRepeat}
+              comboGiftLabel={product.comboGiftLabel}
+              options={product.comboOptions}
+              maxPerOrder={product.maxPerOrder}
+              stockRemaining={product.stockRemaining}
+              soldOut={product.manualSoldOut}
+            />
+          ) : (
+            <ProductPurchasePanel productId={product.id} productName={product.name} priceArs={product.priceArs} />
+          )}
         </div>
       </div>
 

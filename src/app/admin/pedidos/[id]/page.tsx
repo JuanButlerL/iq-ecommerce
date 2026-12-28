@@ -135,6 +135,7 @@ export default async function AdminOrderDetailPage({
               <div key={item.id} className="flex items-center justify-between text-sm text-brand-ink/70">
                 <span>
                   {item.productNameSnapshot} x {item.quantity}
+                  {item.giftLabel ? <span className="ml-2 text-xs font-bold text-emerald-700">🎁 {item.giftLabel}</span> : null}
                   {item.freeUnits > 0 ? (
                     <span className="ml-2 text-xs font-bold text-emerald-700">
                       Promo {item.promoLabel ?? "NxM"}: {item.freeUnits} sin cargo

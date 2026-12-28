@@ -1,5 +1,6 @@
 import { cache } from "react";
 
+import { withProductAvailability } from "@/features/catalog/combo-stock";
 import { applyProductDiscount } from "@/features/catalog/lib/product-discount";
 import { prisma } from "@/lib/db/prisma";
 
@@ -21,7 +22,7 @@ export const getFeaturedProducts = cache(async () => {
     orderBy: [{ featured: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }],
   });
 
-  return products.map((product) => applyProductDiscount(product));
+  return withProductAvailability(products.map((product) => applyProductDiscount(product)));
 });
 
 export const getVisibleProducts = cache(async () => {
@@ -34,7 +35,7 @@ export const getVisibleProducts = cache(async () => {
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
 
-  return products.map((product) => applyProductDiscount(product));
+  return withProductAvailability(products.map((product) => applyProductDiscount(product)));
 });
 
 export const getProductBySlug = cache(async (slug: string) => {
@@ -43,7 +44,10 @@ export const getProductBySlug = cache(async (slug: string) => {
     include: productInclude,
   });
 
-  return product ? applyProductDiscount(product) : null;
+  if (!product) return null;
+  const [available] = await withProductAvailability([applyProductDiscount(product)]);
+  // Fuera de su ventana de venta, la ficha no existe.
+  return available ?? null;
 });
 
 export async function getSimilarProducts(productId: string) {
@@ -58,5 +62,5 @@ export async function getSimilarProducts(productId: string) {
     take: 3,
   });
 
-  return products.map((product) => applyProductDiscount(product));
+  return withProductAvailability(products.map((product) => applyProductDiscount(product)));
 }

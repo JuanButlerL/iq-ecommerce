@@ -238,6 +238,22 @@ model Product {
   lengthCm                              Int?                        @map("length_cm")
   widthCm                               Int?                        @map("width_cm")
   heightCm                              Int?                        @map("height_cm")
+  // Combo con regalo (ej. "3 displays + lanchera de regalo", dic-2026): el cliente elige los sabores de
+  // comboDisplays displays entre comboOptionProductIds ([productId]). Vacío = producto común.
+  comboDisplays                         Int?                        @map("combo_displays")
+  comboOptionProductIds                 Json                        @default("[]") @map("combo_option_product_ids")
+  // false: un display de cada sabor elegido, sin repetir.
+  comboAllowRepeat                      Boolean                     @default(false) @map("combo_allow_repeat")
+  // Regalo que va en la caja; viaja como observación a la planilla y la app ("Lanchera de regalo").
+  comboGiftLabel                        String?                     @map("combo_gift_label")
+  comboAllowCoupons                     Boolean                     @default(false) @map("combo_allow_coupons")
+  // Cupo total de unidades a la venta (ej. 20 lancheras). Cuenta pedidos pagos, con comprobante o recién
+  // creados (dentro de las horas de reserva de Configuración). Vacío = sin límite.
+  stockLimit                            Int?                        @map("stock_limit")
+  maxPerOrder                           Int?                        @map("max_per_order")
+  // Ventana de venta: fuera de estas fechas el producto no se muestra ni se puede comprar.
+  saleStartsAt                          DateTime?                   @map("sale_starts_at")
+  saleEndsAt                            DateTime?                   @map("sale_ends_at")
   featured                              Boolean                     @default(false)
   sortOrder                             Int                         @default(0) @map("sort_order")
   createdAt                             DateTime                    @default(now()) @map("created_at")
@@ -1097,6 +1113,8 @@ model OrderItem {
   // Units given for free by a product buy X pay Y promo (already excluded from lineTotalArs).
   freeUnits           Int               @default(0) @map("free_units")
   promoLabel          String?           @map("promo_label")
+  // Regalo del combo minorista, congelado al comprar ("Lanchera de regalo").
+  giftLabel           String?           @map("gift_label")
   createdAt           DateTime          @default(now()) @map("created_at")
   order               Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product             Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
