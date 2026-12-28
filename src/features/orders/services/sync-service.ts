@@ -210,7 +210,24 @@ async function buildOrderSyncPayload(orderId: string): Promise<OrderSyncPayload>
   };
 }
 
-export async function syncOrder(orderId: string) {
+// Un pedido se manda a la planilla de a una vez por vez. Si el pago y la etiqueta lo sincronizan casi
+// juntos, el segundo espera al primero y arma su payload recién entonces, con el estado actual. Sin esto,
+// el envío viejo (sin etiqueta) podía llegar último y pisar al nuevo (pasó con el pedido 26121170).
+const syncQueue = new Map<string, Promise<unknown>>();
+
+export function syncOrder(orderId: string): Promise<OrderSyncResult> {
+  const previous = syncQueue.get(orderId) ?? Promise.resolve();
+  const current = previous.catch(() => undefined).then(() => syncOrderNow(orderId));
+  syncQueue.set(orderId, current);
+  current
+    .catch(() => undefined)
+    .finally(() => {
+      if (syncQueue.get(orderId) === current) syncQueue.delete(orderId);
+    });
+  return current;
+}
+
+async function syncOrderNow(orderId: string): Promise<OrderSyncResult> {
   const provider = getOrderSyncProvider();
   const payload = await buildOrderSyncPayload(orderId);
 
