@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { DISPLAY_WEIGHT_GRAMS } from "@/features/logistics/package";
 import { prisma } from "@/lib/db/prisma";
 import { AppError } from "@/lib/errors/app-error";
 import { argentinaLocalToDate, productFormSchema } from "@/lib/validations/product";
@@ -48,6 +49,8 @@ export async function saveProduct(payload: ProductPayload, productId?: string) {
     visualSurfaceHex: parsed.data.visualSurfaceHex || null,
     visualTextHex: parsed.data.visualTextHex || null,
     comboDisplays: parsed.data.comboDisplays || null,
+    // Sin peso cargado, el combo pesa sus displays: así el envío y la etiqueta arman la caja correcta.
+    weightGrams: parsed.data.weightGrams ?? (parsed.data.comboDisplays ? parsed.data.comboDisplays * DISPLAY_WEIGHT_GRAMS : null),
     comboOptionProductIds: parsed.data.comboDisplays ? parsed.data.comboOptionProductIds.filter((id) => id !== productId) : [],
     comboGiftLabel: parsed.data.comboGiftLabel?.trim() || null,
     stockLimit: parsed.data.stockLimit ?? null,

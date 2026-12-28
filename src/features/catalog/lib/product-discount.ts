@@ -80,7 +80,7 @@ export function getProductDiscountStatus(product: Omit<DiscountableProduct, "pri
   return "active";
 }
 
-export const COUPON_EXCLUDES_DISCOUNTED_MESSAGE = "El cupón no aplica a productos que ya tienen descuento.";
+export const COUPON_EXCLUDES_DISCOUNTED_MESSAGE = "El cupón no aplica a productos que ya tienen descuento o promo.";
 
 type PromoLine = {
   activeDiscountPercentage: number | null;
