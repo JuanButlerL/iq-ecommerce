@@ -28,6 +28,8 @@ const VENTANA_DESDE = process.env.VENTANA_DESDE || "12:55"; // desde cuándo con
 const AVISO_SIN_LOTE = process.env.AVISO_SIN_LOTE || "14:30"; // si a esta hora no hay PDF, avisa al grupo
 const VENTANA_HASTA = process.env.VENTANA_HASTA || "16:00";
 const AVISAR_SIN_ETIQUETAS = (process.env.AVISAR_SIN_ETIQUETAS || "true") !== "false";
+// Pedidos sin etiqueta: no van al grupo (confunden a logística). Si hay un número acá, se le avisan por privado.
+const ALERTAS_A = (process.env.ALERTAS_A || "").replace(/\D/g, "");
 const INTERVALO_MS = 2 * 60 * 1000;
 
 const logger = pino({ level: process.env.LOG_LEVEL || "warn" });
@@ -168,19 +170,27 @@ async function mandarTexto(texto) {
   await sock.sendMessage(GRUPO_ID, { text: texto });
 }
 
+async function avisarSinEtiqueta(lote, fecha, marca) {
+  if (!ALERTAS_A || !lote.sinEtiqueta?.length) return;
+  const lista = lote.sinEtiqueta.map((s) => `• ${s}`).join("\n");
+  await sock
+    .sendMessage(`${ALERTAS_A}@s.whatsapp.net`, {
+      text: `${marca}⚠️ Pedidos de hoy ${fecha} que no entraron en el PDF de etiquetas del grupo (${lote.sinEtiqueta.length}):\n${lista}\n\nRevisá la etiqueta en el pedido (app o Admin > Etiquetas de la web).`,
+    })
+    .catch((err) => log("No se pudo mandar el aviso de pedidos sin etiqueta:", err.message));
+}
+
 async function mandarLote(lote, { prueba = false } = {}) {
   const fecha = lote.fecha ? `${lote.fecha.slice(8, 10)}/${lote.fecha.slice(5, 7)}` : ahoraAR().fechaCorta;
-  const faltan = lote.sinEtiqueta?.length
-    ? `\n\n⚠️ Sin etiqueta (${lote.sinEtiqueta.length}):\n${lote.sinEtiqueta.map((s) => `• ${s}`).join("\n")}`
-    : "";
   const marca = prueba ? "[PRUEBA] " : "";
+  await avisarSinEtiqueta(lote, fecha, marca);
 
   if (!lote.ok) {
     await mandarTexto(`${marca}⚠️ No se pudo armar el PDF de etiquetas del ${fecha}. Descárguenlo a mano desde la app.`);
     return "error";
   }
   if (!lote.cantidad || !lote.fileId) {
-    if (AVISAR_SIN_ETIQUETAS || prueba) await mandarTexto(`${marca}Hoy ${fecha} no hay etiquetas para despachar.${faltan}`);
+    if (AVISAR_SIN_ETIQUETAS || prueba) await mandarTexto(`${marca}Hoy ${fecha} no hay etiquetas para despachar.`);
     return "sin-etiquetas";
   }
   const pdf = await bajarPdf(lote.fileId);
@@ -188,7 +198,7 @@ async function mandarLote(lote, { prueba = false } = {}) {
     document: pdf,
     mimetype: "application/pdf",
     fileName: `Etiquetas ${fecha.replace("/", "-")}.pdf`,
-    caption: `${marca}Etiquetas de hoy ${fecha}: ${lote.cantidad} pedido${lote.cantidad === 1 ? "" : "s"}.${faltan}`,
+    caption: `${marca}Etiquetas de hoy ${fecha}: ${lote.cantidad} pedido${lote.cantidad === 1 ? "" : "s"}.`,
   });
   return "pdf";
 }
